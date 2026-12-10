@@ -18,3 +18,7 @@ Baseline `03acc73ad8122a8aac4ee1c728f9875791bb4c49`. **Tutti i gate applicabili 
 - [ ] Piano di manutenzione/rimborsi, supporto e risposta incidenti dopo la pubblicazione.
 
 Flag di capacità **provvisori**: `{"accounts":false,"ads":true,"in_app_purchases":false,"cloud_sync":false,"foreground_service":false,"sensitive_permissions":false}`. Nessun link esterno o informazione fiscale viene inventato. Non importare scelte o privacy policy di altre app.
+
+## P2 — bozza scheda Store basata sulle sorgenti (10/12/2026)
+
+`release-kit/PLAY_LISTING_DRAFT.md` prepara IT/EN le funzioni PDF implementate, ma non approva la descrizione per Google Play. In particolare, la presenza di dipendenze Mobile Ads/Firebase e di accesso Internet richiede una verifica dei flussi dati effettivi: nessuna promessa di trattamento interamente offline, nessuna attestazione sulla privacy o sugli annunci. I gate rimangono `NOT_VERIFIED`; firma, dispositivo, Data Safety, policy HTTPS e Play Console restano prove esterne.
