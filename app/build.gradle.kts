@@ -9,6 +9,14 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Opt-in for unsigned CI evidence only. Default release signing remains unchanged.
+val factoryUnsignedQaBundle = providers.gradleProperty("factoryUnsignedQaBundle").orNull == "true"
+if (factoryUnsignedQaBundle) {
+  require(listOf("KEYSTORE_PATH", "STORE_PASSWORD", "KEY_PASSWORD").none { System.getenv(it) != null }) {
+    "Unsigned QA must not run with a configured release signer"
+  }
+}
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -45,7 +53,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      signingConfig = signingConfigs.getByName("release")
+      signingConfig = if (factoryUnsignedQaBundle) null else signingConfigs.getByName("release")
     }
     debug { signingConfig = signingConfigs.getByName("debugConfig") }
   }
