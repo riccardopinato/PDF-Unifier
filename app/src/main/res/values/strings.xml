@@ -108,7 +108,7 @@
     <string name="info_dialog_description">100% offline and private PDF suite:\n\n• Merge PDF: combine multiple PDF documents in your chosen order\n• Images to PDF: convert photos (JPG, PNG, WebP) into PDF\n• Offline compression: optimize embedded images to reduce file size\n• Instant saving to Documents and direct sharing</string>
     <string name="dialog_ok">OK</string>
     <string name="info_title">Info &amp; Privacy</string>
-    <string name="info_message">PDF Unifier Pro is a 100% offline and privacy-first application. All processing is done locally on your device. Your documents are never uploaded to any server, preventing unauthorized data collection.\n\nVersion: 1.0.0\nEngine: PDFBox-Android</string>
+    <string name="info_message">PDF tools process the files you select on your device. Saving or sharing can send a copy to the app or provider you choose. Google Mobile Ads may use the internet separately from document processing. Android backup depends on your device and settings.\n\nVersion: 1.0.0\nEngine: PDFBox-Android</string>
     <string name="info_privacy_button">Privacy Policy</string>
     <string name="info_close_button">Close</string>
     <string name="error_open_link">Unable to open link.</string>

@@ -72,7 +72,7 @@
     <string name="info_dialog_description">100% オフライン＆プライベートなPDFツール：\n\n• PDF結合：お好みの順序でPDFを結合\n• 画像からPDF：写真 (JPG, PNG, WebP) をPDFに変換\n• オフライン圧縮：埋め込み画像の容量を最適化\n• ドキュメントへの直接保存と高速共有</string>
     <string name="dialog_ok">OK</string>
     <string name="info_title">情報とプライバシー</string>
-    <string name="info_message">PDF Unifier Proは、プライバシーを重視した完全オフラインのアプリケーションです。すべての処理はお使いの端末内でローカルに実行され、外部サーバーに送信されることはありません。\n\nバージョン: 1.0.0\nエンジン: PDFBox-Android</string>
+    <string name="info_message">PDFツールは、選択したファイルを端末上で処理します。保存や共有を行うと、指定したアプリやプロバイダにコピーが送信されることがあります。Google Mobile Adsは、文書の処理とは別にインターネットに接続する場合があります。Androidのバックアップは端末や設定によって異なります。\n\nバージョン: 1.0.0\nエンジン: PDFBox-Android</string>
     <string name="info_privacy_button">プライバシーポリシー</string>
     <string name="info_close_button">閉じる</string>
     <string name="error_open_link">リンクを開けませんでした。</string>

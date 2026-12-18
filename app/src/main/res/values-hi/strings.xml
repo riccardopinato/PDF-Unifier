@@ -72,7 +72,7 @@
     <string name="info_dialog_description">100% ऑफ़लाइन और निजी पीडीएफ सुइट:\n\n• पीडीएफ मर्ज: पसंदीदा क्रम में दस्तावेज़ मिलाएं\n• इमेज टू पीडीएफ: तस्वीरों को पीडीएफ में बदलें\n• ऑफलाइन संपीड़न: फ़ाइल का आकार घटाएं\n• दस्तावेज़ों में सीधे सहेजें और तुरंत साझा करें</string>
     <string name="dialog_ok">ठीक है</string>
     <string name="info_title">जानकारी और गोपनीयता</string>
-    <string name="info_message">PDF Unifier Pro 100% ऑफ़लाइन और गोपनीयता-प्रथम एप्लिकेशन है। सभी प्रक्रियाएं स्थानीय रूप से आपके डिवाइस पर होती हैं। आपके दस्तावेज़ कभी किसी सर्वर पर अपलोड नहीं किए जाते हैं।\n\nसंस्करण: 1.0.0\nइंजन: PDFBox-Android</string>
+    <string name="info_message">PDF टूल चुनी हुई फ़ाइलों को आपके डिवाइस पर प्रोसेस करते हैं। सेव या शेयर करने पर उसकी कॉपी आपके चुने गए ऐप या सेवा प्रदाता को भेजी जा सकती है। Google Mobile Ads दस्तावेज़ की प्रोसेसिंग से अलग इंटरनेट का इस्तेमाल कर सकता है। Android बैकअप आपके डिवाइस और सेटिंग पर निर्भर करता है।\n\nसंस्करण: 1.0.0\nइंजन: PDFBox-Android</string>
     <string name="info_privacy_button">गोपनीयता नीति</string>
     <string name="info_close_button">बंद करें</string>
     <string name="error_open_link">लिंक खोलने में असमर्थ।</string>

@@ -72,7 +72,7 @@
     <string name="info_dialog_description">Suite PDF 100% sin conexión y privada:\n\n• Unir PDF: combina múltiples documentos PDF en el orden deseado\n• Imágenes a PDF: convierte fotos (JPG, PNG, WebP) en PDF\n• Compresión sin conexión: reduce el tamaño optimizando imágenes\n• Guardado en Documentos y uso compartido directo</string>
     <string name="dialog_ok">Aceptar</string>
     <string name="info_title">Información y Privacidad</string>
-    <string name="info_message">PDF Unifier Pro es una aplicación 100% sin conexión diseñada para proteger su privacidad. Todo el procesamiento se realiza localmente en su dispositivo. Sus documentos nunca se suben a ningún servidor.\n\nVersión: 1.0.0\nMotor: PDFBox-Android</string>
+    <string name="info_message">Las herramientas PDF procesan en tu dispositivo los archivos que seleccionas. Al guardar o compartir un archivo, puede enviarse una copia a la aplicación o al proveedor que elijas. Google Mobile Ads puede usar internet por separado del procesamiento de documentos. La copia de seguridad de Android depende del dispositivo y de la configuración.\n\nVersión: 1.0.0\nMotor: PDFBox-Android</string>
     <string name="info_privacy_button">Política de Privacidad</string>
     <string name="info_close_button">Cerrar</string>
     <string name="error_open_link">No se pudo abrir el enlace.</string>
