@@ -72,7 +72,7 @@
     <string name="info_dialog_description">Suite PDF 100% hors ligne et privée :\n\n• Fusionner PDF : combinez plusieurs documents PDF dans l\'ordre souhaité\n• Images en PDF : convertissez des photos (JPG, PNG, WebP) en PDF\n• Compression hors ligne : optimisez les images intégrées\n• Enregistrement dans Documents et partage direct</string>
     <string name="dialog_ok">OK</string>
     <string name="info_title">Info &amp; Confidentialité</string>
-    <string name="info_message">PDF Unifier Pro est une application 100% hors ligne conçue pour protéger votre vie privée. Tous les traitements sont effectués localement sur votre appareil. Vos documents ne sont jamais envoyés vers des serveurs externes.\n\nVersion : 1.0.0\nMoteur : PDFBox-Android</string>
+    <string name="info_message">Les outils PDF traitent les fichiers sélectionnés sur votre appareil. Lors de l’enregistrement ou du partage, une copie peut être envoyée à l’application ou au fournisseur de votre choix. Google Mobile Ads peut utiliser Internet indépendamment du traitement des documents. La sauvegarde Android dépend de votre appareil et de ses réglages.\n\nVersion : 1.0.0\nMoteur : PDFBox-Android</string>
     <string name="info_privacy_button">Politique de confidentialité</string>
     <string name="info_close_button">Fermer</string>
     <string name="error_open_link">Impossible d\'ouvrir le lien.</string>

@@ -72,7 +72,7 @@
     <string name="info_dialog_description">حزمة أدوات PDF خاصة ومحلية 100%:\n\n• دمج PDF: اجمع عدة مستندات بالترتيب المفضل\n• صور إلى PDF: حوّل الصور (JPG, PNG, WebP) إلى مستند\n• ضغط بدون إنترنت: تحسين الصور لتقليل الحجم\n• حفظ فوري في المستندات ومشاركة سريعة</string>
     <string name="dialog_ok">حسناً</string>
     <string name="info_title">المعلومات والخصوصية</string>
-    <string name="info_message">تطبيق PDF Unifier Pro يعمل بدون إنترنت بنسبة 100% ومصمم لحماية خصوصيتك. تتم جميع المعالجات محلياً على جهازك، ولا يتم رفع مستنداتك إلى أي خادم أبداً.\n\nالإصدار: 1.0.0\nالمحرك: PDFBox-Android</string>
+    <string name="info_message">تعالج أدوات PDF الملفات التي تختارها على جهازك. عند حفظ ملف أو مشاركته، قد تُرسل نسخة منه إلى التطبيق أو مزوّد الخدمة الذي تختاره. قد تستخدم Google Mobile Ads الإنترنت بشكل منفصل عن معالجة المستندات. يعتمد النسخ الاحتياطي في Android على جهازك وإعداداتك.\n\nالإصدار: 1.0.0\nالمحرك: PDFBox-Android</string>
     <string name="info_privacy_button">سياسة الخصوصية</string>
     <string name="info_close_button">إغلاق</string>
     <string name="error_open_link">تعذر فتح الرابط.</string>
