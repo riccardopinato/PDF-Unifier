@@ -72,7 +72,7 @@
     <string name="info_dialog_description">100% 离线与隐私 PDF 工具套件：\n\n• 合并 PDF：按自选顺序合并多个 PDF 文档\n• 图片转 PDF：将照片 (JPG, PNG, WebP) 转换为 PDF\n• 离线压缩：优化嵌入图片以缩减文件大小\n• 直接保存至文档并支持快速分享</string>
     <string name="dialog_ok">确定</string>
     <string name="info_title">信息与隐私</string>
-    <string name="info_message">PDF Unifier Pro 是一款 100% 离线且注重隐私的应用。所有处理均在本地完成，您的文件绝不会上传到任何服务器。\n\n版本：1.0.0\n引擎：PDFBox-Android</string>
+    <string name="info_message">PDF 工具在您的设备上处理您选择的文件。保存或分享文件时，副本可能会发送到您选择的应用或服务提供商。Google Mobile Ads 可能会独立于文档处理过程使用互联网。Android 备份取决于您的设备和设置。\n\n版本：1.0.0\n引擎：PDFBox-Android</string>
     <string name="info_privacy_button">隐私政策</string>
     <string name="info_close_button">关闭</string>
     <string name="error_open_link">无法打开链接。</string>

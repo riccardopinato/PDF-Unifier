@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -37,6 +38,27 @@ class PdfUnifierPlayListingTests(unittest.TestCase):
         for token in ("SOURCE_ONLY_STORE_LISTING_DRAFT", "Firebase AI", "Google Mobile Ads", "NOT_VERIFIED", "NOT APPROVED"):
             self.assertIn(token, text)
         self.assertNotIn("100% offline", text)
+
+
+    def test_in_app_disclosure_covers_all_locales_without_offline_promise(self):
+        resources = ROOT / "app/src/main/res"
+        locales = {
+            "values", "values-ar", "values-de", "values-es", "values-fr",
+            "values-hi", "values-it", "values-ja", "values-pt", "values-ru",
+            "values-zh",
+        }
+        disclosures = {}
+        for file in resources.glob("values*/strings.xml"):
+            node = ET.parse(file).find("./string[@name='info_message']")
+            if node is not None:
+                disclosures[file.parent.name] = node.text or ""
+        self.assertEqual(set(disclosures), locales)
+        for locale, disclosure in disclosures.items():
+            with self.subTest(locale=locale):
+                self.assertIn("Google Mobile Ads", disclosure)
+                self.assertIn("Android", disclosure)
+                self.assertIn("PDFBox-Android", disclosure)
+                self.assertNotIn("100%", disclosure)
 
 class UnsignedQaBundleChecks(unittest.TestCase):
     def make_inputs(self, root, extra=None, target="36", mapping="r8 test evidence"):

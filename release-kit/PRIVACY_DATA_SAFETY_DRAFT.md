@@ -80,3 +80,13 @@ come anteprima interna con riferimento a questo documento; il record rimane
 4. Solo poi sostituire l'URL nell'app e nel Release Kit tramite PR dedicata, e
    verificare l'apertura reale dall'app release e la corrispondenza in Console.
    NO-GO fino a evidenza completa. Nessun deploy o cambio runtime in questa fase.
+
+### Nota di riconciliazione UI (Fase 3)
+
+La scheda Informazioni evita affermazioni assolute «100% offline» o «mai
+caricati» nelle 11 lingue effettivamente definite. Distingue trattamento
+locale dei PDF, salvataggio/condivisione verso una destinazione scelta,
+possibile uso di Internet per Google Mobile Ads e backup gestito da Android.
+Non cambia il link Privacy storico, il consenso, gli SDK, SAF, la policy
+Android Backup o la dichiarazione Data Safety; tale dichiarazione resta
+non approvata. Il link indisponibile resta un gate di pubblicazione.
