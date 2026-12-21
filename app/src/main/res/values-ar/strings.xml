@@ -105,4 +105,12 @@
     <string name="toast_share_error">خطأ في المشاركة: %1$s</string>
     <string name="unknown_size">حجم غير معروف</string>
     <string name="default_doc_name">مستند</string>
+    <string name="pdf_send_size_title">جاهز للإرسال</string>
+    <string name="pdf_send_size_choose">اختر الحد الأقصى لحجم الملف. 1 ميغابايت = 1,000,000 بايت.</string>
+    <string name="pdf_send_size_prepare">إعداد المعاينة</string>
+    <string name="pdf_send_size_stats">الأصل: %1$,d بايت • النسخة: %2$,d بايت • الحد: %3$,d بايت</string>
+    <string name="pdf_send_size_unchanged">لم يُعَد ضغط الصور. النسخة مطابقة للأصل.</string>
+    <string name="pdf_send_size_recompressed">الصور المعاد ضغطها: %1$d. قد تنخفض جودتها.</string>
+    <string name="pdf_send_size_limit_missed">لم يحقق الضغط المحافظ الحد المطلوب. لم يُحفَظ أي ملف.</string>
+    <string name="pdf_send_size_unit">%1$d ميغابايت</string>
 </resources>

@@ -105,4 +105,12 @@
     <string name="toast_share_error">Erro ao compartilhar: %1$s</string>
     <string name="unknown_size">Tamanho desconhecido</string>
     <string name="default_doc_name">Documento</string>
+    <string name="pdf_send_size_title">Pronto a enviar</string>
+    <string name="pdf_send_size_choose">Escolha o tamanho máximo. 1 MB = 1 000 000 bytes.</string>
+    <string name="pdf_send_size_prepare">Preparar pré-visualização</string>
+    <string name="pdf_send_size_stats">Original: %1$,d bytes • Cópia: %2$,d bytes • Limite: %3$,d bytes</string>
+    <string name="pdf_send_size_unchanged">Nenhuma imagem foi recomprimida. A cópia está inalterada.</string>
+    <string name="pdf_send_size_recompressed">Imagens recomprimidas: %1$d. A qualidade das imagens pode ser inferior.</string>
+    <string name="pdf_send_size_limit_missed">A compressão conservadora não atingiu o limite. Não foi guardado nenhum ficheiro.</string>
+    <string name="pdf_send_size_unit">%1$d MB</string>
 </resources>

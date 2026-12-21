@@ -105,4 +105,12 @@
     <string name="toast_share_error">Ошибка при отправке: %1$s</string>
     <string name="unknown_size">Неизвестный размер</string>
     <string name="default_doc_name">Документ</string>
+    <string name="pdf_send_size_title">Готово к отправке</string>
+    <string name="pdf_send_size_choose">Выберите предельный размер файла. 1 МБ = 1 000 000 байт.</string>
+    <string name="pdf_send_size_prepare">Подготовить предварительный просмотр</string>
+    <string name="pdf_send_size_stats">Оригинал: %1$,d байт • Копия: %2$,d байт • Лимит: %3$,d байт</string>
+    <string name="pdf_send_size_unchanged">Изображения не пережаты. Копия не отличается от оригинала.</string>
+    <string name="pdf_send_size_recompressed">Изображений с повторным сжатием: %1$d. Их качество может снизиться.</string>
+    <string name="pdf_send_size_limit_missed">Бережное сжатие не достигло лимита. Файл не сохранён.</string>
+    <string name="pdf_send_size_unit">%1$d МБ</string>
 </resources>
