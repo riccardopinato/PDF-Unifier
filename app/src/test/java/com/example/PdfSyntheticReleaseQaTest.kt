@@ -86,6 +86,54 @@ class PdfSyntheticReleaseQaTest {
         resolver.registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
     }
 
+    @Test fun sendSizeAtExactLimitRetainsTheOriginalBytesAndSavesTheSameCopy() = runBlocking {
+        val bytes = pdf(withText = true)
+        fixtureAt(source, bytes)
+        val prepared = preparePdfSendCopy(context, source, bytes.size.toLong())
+        try {
+            assertTrue(prepared.preview.fits)
+            assertTrue(prepared.preview.report.keptOriginal)
+            assertEquals(bytes.size.toLong(), prepared.preview.report.afterBytes)
+            assertArrayEquals(bytes, checkNotNull(prepared.file).readBytes())
+            fixtureAt(source, "source changed after preview".toByteArray())
+            val output = ByteArrayOutputStream()
+            resolver.registerOutputStream(destination, output)
+            savePreparedPdfCopy(context, prepared, destination, "Ready.pdf")
+            assertArrayEquals(bytes, output.toByteArray())
+        } finally {
+            prepared.file?.delete()
+        }
+    }
+
+    @Test fun sendSizeAboveTheLimitDoesNotRetainAFile() = runBlocking {
+        val bytes = pdf(withText = true)
+        fixtureAt(source, bytes)
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        val rejected = preparePdfSendCopy(context, source, bytes.size.toLong() - 1L)
+        assertFalse(rejected.preview.fits)
+        assertNull(rejected.file)
+        assertEquals(bytes.size.toLong(), rejected.preview.report.afterBytes)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+    }
+
+    @Test fun sendSizeNeverWritesToTheOriginalUriIfReturnedAsDestination() = runBlocking {
+        val bytes = pdf()
+        fixtureAt(source, bytes)
+        val prepared = preparePdfSendCopy(context, source, bytes.size.toLong())
+        val originalOutput = ByteArrayOutputStream()
+        resolver.registerOutputStream(source, originalOutput)
+        try {
+            try {
+                savePreparedPdfCopy(context, prepared, source, "Ready.pdf")
+                fail("The original URI must be rejected")
+            } catch (_: IllegalArgumentException) {
+                assertEquals(0, originalOutput.size())
+            }
+        } finally {
+            prepared.file?.delete()
+        }
+    }
+
     @Test fun rotatedLongSyntheticPdfCanBeReadAndExtractedInOrder() = runBlocking {
         val pages = 1200
         val bytes = pdf(pages, withText = true)

@@ -297,6 +297,17 @@ fun PdfUnifierScreen(
         }
     }
 
+    var showSendSizeLimit by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val sendSizePreview = model.sendSizePreview
+    val saveSendSizeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destination ->
+        if (destination != null) {
+            if (model.canSaveSendCopy) model.saveSendCopy(destination)
+            else errorMessage = context.getString(R.string.pdf_save_failed)
+        }
+    }
+
     // File pickers
     val pickPdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -773,6 +784,21 @@ fun PdfUnifierScreen(
                 }
             }
         )
+    } else if (showSendSizeLimit) {
+        PdfSendSizeLimitDialog(
+            onPrepare = { mb ->
+                showSendSizeLimit = false
+                model.prepareSendSize(mb)
+            },
+            onClose = { showSendSizeLimit = false },
+        )
+    } else if (sendSizePreview != null) {
+        PdfSendSizePreviewDialog(
+            preview = sendSizePreview,
+            canSave = model.canSaveSendCopy,
+            onSave = { saveSendSizeLauncher.launch("PDF_Ready.pdf") },
+            onClose = model::discardSendCopy,
+        )
     } else if (resultUri != null) {
         val completedUri = resultUri
         PdfResultDialog(
@@ -985,7 +1011,8 @@ fun PdfUnifierScreen(
                                 onRotateSave = { executeRotatePdf(false) },
                                 onRotateShare = { executeRotatePdf(true) },
                                 onExtractText = { executeExtractText() },
-                                onCompress = { model.compressSelected() }
+                                onCompress = { model.compressSelected() },
+                                onSendSize = { showSendSizeLimit = true },
                             )
                         }
                     }
@@ -1258,7 +1285,8 @@ fun PdfUnifierScreen(
                             onRotateSave = { executeRotatePdf(false) },
                             onRotateShare = { executeRotatePdf(true) },
                             onExtractText = { executeExtractText() },
-                            onCompress = { model.compressSelected() }
+                            onCompress = { model.compressSelected() },
+                            onSendSize = { showSendSizeLimit = true },
                         )
                     }
                 }
@@ -1625,7 +1653,8 @@ fun ToolsOptionsPanel(
     onRotateSave: () -> Unit,
     onRotateShare: () -> Unit,
     onExtractText: () -> Unit,
-    onCompress: () -> Unit
+    onCompress: () -> Unit,
+    onSendSize: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1638,6 +1667,9 @@ fun ToolsOptionsPanel(
                 Text(stringResource(R.string.pdf_compress_explanation), style = MaterialTheme.typography.bodySmall)
                 Button(onClick = onCompress, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.pdf_compress_action))
+                }
+                OutlinedButton(onClick = onSendSize, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.pdf_send_size_title))
                 }
             }
         }

@@ -39,6 +39,10 @@ internal class PdfViewModel(
     val historyWarning = mutableStateOf<String?>(null)
     val resultDetail = mutableStateOf<String?>(null)
     val pendingShare = mutableStateOf<Uri?>(null)
+    private val preparedSendCopy = mutableStateOf<PreparedPdfSendCopy?>(null)
+    val sendSizePreview: PdfSendSizePreview? get() = preparedSendCopy.value?.preview
+    val canSaveSendCopy: Boolean get() = preparedSendCopy.value?.file != null
+
     private var inspection: Job? = null
     private var inspectionVersion = 0
     private var historyVersion = 0
@@ -157,6 +161,58 @@ internal class PdfViewModel(
         }
     }
 
+    fun prepareSendSize(limitMb: Int) {
+        if (limitMb !in pdfSendSizeOptionsMb) return
+        val uri = fileList.singleOrNull()?.uri ?: return
+        if (!startOperation()) return
+        viewModelScope.launch {
+            try {
+                preparedSendCopy.value = preparePdfSendCopy(app, uri, limitMb * 1_000_000L)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                errorMessage.value = describeError(failure)
+            } finally {
+                isProcessing.value = false
+            }
+        }
+    }
+
+    fun discardSendCopy() {
+        val old = preparedSendCopy.value
+        preparedSendCopy.value = null
+        old?.file?.delete()
+    }
+
+    fun saveSendCopy(destination: Uri) {
+        val prepared = preparedSendCopy.value?.takeIf { it.file != null } ?: return
+        if (isProcessing.value) return
+        isProcessing.value = true
+        errorMessage.value = null
+        historyWarning.value = null
+        viewModelScope.launch {
+            try {
+                val actualName = savePreparedPdfCopy(app, prepared, destination, "PDF_Ready.pdf")
+                discardSendCopy()
+                resultUri.value = destination
+                resultFileName.value = actualName
+                resultDetail.value = app.getString(R.string.pdf_save_success)
+                recordResult(destination, actualName, "EXPORT")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                errorMessage.value = app.getString(R.string.pdf_save_failed)
+            } finally {
+                isProcessing.value = false
+            }
+        }
+    }
+
+    override fun onCleared() {
+        discardSendCopy()
+        super.onCleared()
+    }
+
     private suspend fun recordResult(uri: Uri, name: String, type: String) {
         try {
             val version = ++historyVersion
@@ -198,6 +254,7 @@ internal class PdfViewModel(
 
     private fun startOperation(): Boolean {
         if (isProcessing.value) return false
+        discardSendCopy()
         historyVersion++
         inspectionVersion++
         inspection?.cancel()
