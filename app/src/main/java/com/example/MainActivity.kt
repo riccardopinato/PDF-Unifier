@@ -2190,17 +2190,11 @@ private fun rotatePdfPages(inputFile: File, outputFile: File, angleDegrees: Int)
  * @param inputFile Il file PDF da scansionare.
  * @return Il testo estratto sotto forma di stringa.
  */
-private fun extractTextFromPdf(inputFile: File): String {
-    val document = PDDocument.load(inputFile)
-    return try {
-        val stripper = PDFTextStripper()
-        val text = stripper.getText(document)
-        if (text.isNullOrBlank()) "" else text.trim()
-    } catch (e: Exception) {
-        e.printStackTrace()
-        "Errore durante l'estrazione del testo: ${e.message}"
-    } finally {
-        try { document.close() } catch (_: Exception) {}
+private fun extractTextFromPdf(inputFile: File, cacheDirectory: File): String {
+    val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()
+        .setTempDir(cacheDirectory)
+    return PDDocument.load(inputFile, memory).use { document ->
+        PDFTextStripper().getText(document)?.trim().orEmpty()
     }
 }
 
@@ -2260,25 +2254,19 @@ internal suspend fun extractTextFromPdfUri(
     context: Context,
     uriOrPath: String
 ): String = withContext(Dispatchers.IO) {
-    val tempRaw = File(context.cacheDir, "temp_extract_${System.currentTimeMillis()}.pdf")
+    val source = if (uriOrPath.startsWith("content://") || uriOrPath.startsWith("file://")) {
+        Uri.parse(uriOrPath)
+    } else {
+        Uri.fromFile(File(uriOrPath))
+    }
+    val staged = stagePdf(context, source)
     try {
-        if (uriOrPath.startsWith("content://") || uriOrPath.startsWith("file://")) {
-            val uri = Uri.parse(uriOrPath)
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                tempRaw.outputStream().use { output ->
-                    input.copyTo(output)
-                }
-            } ?: return@withContext "Impossibile leggere il file"
-        } else {
-            val file = File(uriOrPath)
-            if (!file.exists()) return@withContext "File non trovato"
-            file.copyTo(tempRaw, overwrite = true)
-        }
-        extractTextFromPdf(tempRaw)
-    } catch (e: Exception) {
-        "Errore durante l'estrazione del testo: ${e.message}"
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val extracted = extractTextFromPdf(staged, context.cacheDir)
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        extracted
     } finally {
-        if (tempRaw.exists()) tempRaw.delete()
+        staged.delete()
     }
 }
 

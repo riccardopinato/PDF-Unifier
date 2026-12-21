@@ -1,0 +1,218 @@
+package com.example
+
+import android.content.ContentProvider
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.provider.DocumentsContract
+import androidx.test.core.app.ApplicationProvider
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
+import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
+import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
+import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.Implementation
+import org.robolectric.shadows.ShadowContentResolver
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class PdfSyntheticReleaseQaTest {
+    private lateinit var context: Context
+    private lateinit var resolver: ShadowContentResolver
+    private val source = Uri.parse("content://pdfqa.fixture/document/source")
+    private val destination = Uri.parse("content://pdfqa.fixture/document/new")
+    private val knownDocument = Uri.parse("content://pdfqa.fixture/document/existing")
+
+    @Before fun init() {
+        context = ApplicationProvider.getApplicationContext()
+        resolver = shadowOf(context.contentResolver)
+        PDFBoxResourceLoader.init(context)
+    }
+
+    private fun pdf(pages: Int = 2, password: String? = null, withText: Boolean = false): ByteArray =
+        ByteArrayOutputStream().use { output ->
+            PDDocument().use { document ->
+                repeat(pages) { index ->
+                    val page = PDPage(if (index % 2 == 0) PDRectangle.A4 else PDRectangle.LETTER)
+                    page.rotation = if (index % 2 == 0) 0 else 90
+                    document.addPage(page)
+                    if (withText && (index == 0 || index == if (pages >= 3) pages - 2 else pages - 1)) {
+                        PDPageContentStream(document, page).use { stream ->
+                            stream.beginText()
+                            stream.setFont(PDType1Font.HELVETICA, 10f)
+                            stream.newLineAtOffset(24f, 600f)
+                            stream.showText("Synthetic page ${index + 1}")
+                            stream.endText()
+                        }
+                    }
+                }
+                if (password != null) {
+                    document.protect(StandardProtectionPolicy(password, password, AccessPermission()).apply {
+                        encryptionKeyLength = 128
+                    })
+                }
+                document.save(output)
+            }
+            output.toByteArray()
+        }
+
+    private fun fixtureAt(uri: Uri, bytes: ByteArray) {
+        resolver.registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
+    }
+
+    @Test fun rotatedLongSyntheticPdfCanBeReadAndExtractedInOrder() = runBlocking {
+        val pages = 1200
+        val bytes = pdf(pages, withText = true)
+        fixtureAt(source, bytes)
+        val engine = AndroidPdfEngine(context)
+        assertEquals(pages, engine.pageCount(source))
+        val extracted = engine.extractText(source.toString())
+        assertEquals(listOf("1", "1199"), Regex("Synthetic\\s+page\\s+(\\d+)").findAll(extracted).map { it.groupValues[1] }.toList())
+        PDDocument.load(bytes).use { assertEquals(90, it.getPage(pages - 1).rotation) }
+    }
+
+    @Test fun malformedPdfDoesNotBecomeAReadableExtractionResult() = runBlocking {
+        fixtureAt(source, "%PDF-1.7\ntruncated test fixture; no catalog or trailer".toByteArray())
+        try {
+            AndroidPdfEngine(context).extractText(source.toString())
+            fail("A parser failure must not be handed to the UI as extracted text")
+        } catch (_: IOException) {
+            assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("temp_extract_") || it.name.startsWith("pdf_stage_") })
+        }
+    }
+
+    @Test fun protectedInputPreservesThePasswordErrorInsteadOfDisplayingText() = runBlocking {
+        val password = "synthetic-only-password"
+        val bytes = pdf(password = password, withText = true)
+        fixtureAt(source, bytes)
+        try {
+            AndroidPdfEngine(context).extractText(source.toString())
+            fail("An encrypted input without a password must fail")
+        } catch (_: InvalidPasswordException) { }
+        PDDocument.load(bytes, password).use {
+            assertEquals(2, it.numberOfPages)
+            assertTrue(it.isEncrypted)
+        }
+    }
+
+    @Test fun cancelledBulkReadDoesNotCommitReturnedBytes() = runBlocking {
+        val detached = Job()
+        val seen = ByteArrayOutputStream()
+        val input = object : InputStream() {
+            override fun read(): Int = error("Expected a bounded bulk read")
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                detached.cancel()
+                b[off] = 17
+                return 1
+            }
+        }
+        try {
+            withContext(detached) { copyPdfBytes(input, seen) }
+            fail("Expected cooperative cancellation")
+        } catch (_: CancellationException) {
+            assertEquals("No bytes may be written after an observed cancellation", 0, seen.size())
+        } finally { detached.cancel() }
+    }
+
+    @Test fun successfulSaveCopiesTheEntireSyntheticDocument() = runBlocking {
+        val bytes = pdf(withText = true)
+        fixtureAt(source, bytes)
+        val output = ByteArrayOutputStream()
+        resolver.registerOutputStream(destination, output)
+        val provider = DeleteRecorder()
+        ShadowContentResolver.registerProviderInternal("pdfqa.fixture", provider)
+        assertEquals("provider-name.pdf", savePdfCopy(context, source, destination, "Invoice.PDF"))
+        assertArrayEquals(bytes, output.toByteArray())
+        assertTrue(provider.deleted.isEmpty())
+        assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun partialExportFailureOnlyRequestsCleanupForTheNewDocument() = runBlocking {
+        val bytes = pdf(withText = true)
+        fixtureAt(source, bytes)
+        fixtureAt(knownDocument, bytes)
+        val writeFailure = IOException("synthetic disk-full after a partial write")
+        val partial = ByteArrayOutputStream()
+        resolver.registerOutputStream(destination, object : OutputStream() {
+            override fun write(b: Int) = error("Expected a bulk write")
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                partial.write(b, off, minOf(32, len))
+                throw writeFailure
+            }
+        })
+        PdfCleanupTrackingShadow.deleted.clear()
+        try {
+            savePdfCopy(context, source, destination, "Invoice.PDF")
+            fail("Provider failures must not be reported as a successful export")
+        } catch (failure: IOException) {
+            assertEquals(writeFailure.message, failure.message)
+        }
+        assertEquals(32, partial.size())
+        assertEquals(listOf(destination), PdfCleanupTrackingShadow.deleted.toList())
+        val resolver = context.contentResolver
+        resolver.openInputStream(knownDocument)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+        resolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+        assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
+    }
+
+    private class DeleteRecorder : ContentProvider() {
+        val deleted = mutableListOf<Uri>()
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String = "application/pdf"
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+            selectionArgs: Array<out String>?, sortOrder: String?): Cursor =
+            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("provider-name.pdf")) }
+        override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+        @Suppress("DEPRECATION")
+        override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+            if (method == "android:deleteDocument") {
+                deleted.add(requireNotNull(extras?.getParcelable<Uri>("uri")))
+            }
+            return Bundle()
+        }
+    }
+}
+
+/** Verify the framework boundary requested by the app without claiming an OEM provider deletes. */
+@Implements(DocumentsContract::class)
+class PdfCleanupTrackingShadow {
+    companion object {
+        val deleted = java.util.concurrent.CopyOnWriteArrayList<Uri>()
+
+        @JvmStatic
+        @Implementation
+        fun deleteDocument(content: ContentResolver, documentUri: Uri): Boolean {
+            deleted.add(documentUri)
+            return true
+        }
+    }
+}
