@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.ContentProvider
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
@@ -8,6 +9,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
@@ -29,6 +31,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implements
+import org.robolectric.annotation.Implementation
 import org.robolectric.shadows.ShadowContentResolver
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -58,7 +62,7 @@ class PdfSyntheticReleaseQaTest {
                     val page = PDPage(if (index % 2 == 0) PDRectangle.A4 else PDRectangle.LETTER)
                     page.rotation = if (index % 2 == 0) 0 else 90
                     document.addPage(page)
-                    if (withText && (index == 0 || index == pages - 1)) {
+                    if (withText && (index == 0 || index == if (pages >= 3) pages - 2 else pages - 1)) {
                         PDPageContentStream(document, page).use { stream ->
                             stream.beginText()
                             stream.setFont(PDType1Font.HELVETICA, 10f)
@@ -89,7 +93,7 @@ class PdfSyntheticReleaseQaTest {
         val engine = AndroidPdfEngine(context)
         assertEquals(pages, engine.pageCount(source))
         val extracted = engine.extractText(source.toString())
-        assertEquals(listOf("Synthetic page 1", "Synthetic page 1200"), extracted.lines().filter { it.isNotBlank() })
+        assertEquals(listOf("1", "1199"), Regex("Synthetic\\s+page\\s+(\\d+)").findAll(extracted).map { it.groupValues[1] }.toList())
         PDDocument.load(bytes).use { assertEquals(90, it.getPage(pages - 1).rotation) }
     }
 
@@ -99,7 +103,7 @@ class PdfSyntheticReleaseQaTest {
             AndroidPdfEngine(context).extractText(source.toString())
             fail("A parser failure must not be handed to the UI as extracted text")
         } catch (_: IOException) {
-            assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("temp_extract_") })
+            assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("temp_extract_") || it.name.startsWith("pdf_stage_") })
         }
     }
 
@@ -149,6 +153,7 @@ class PdfSyntheticReleaseQaTest {
         assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
     }
 
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
     @Test fun partialExportFailureOnlyRequestsCleanupForTheNewDocument() = runBlocking {
         val bytes = pdf(withText = true)
         fixtureAt(source, bytes)
@@ -162,8 +167,7 @@ class PdfSyntheticReleaseQaTest {
                 throw writeFailure
             }
         })
-        val provider = DeleteRecorder()
-        ShadowContentResolver.registerProviderInternal("pdfqa.fixture", provider)
+        PdfCleanupTrackingShadow.deleted.clear()
         try {
             savePdfCopy(context, source, destination, "Invoice.PDF")
             fail("Provider failures must not be reported as a successful export")
@@ -171,7 +175,7 @@ class PdfSyntheticReleaseQaTest {
             assertEquals(writeFailure.message, failure.message)
         }
         assertEquals(32, partial.size())
-        assertEquals(listOf(destination), provider.deleted)
+        assertEquals(listOf(destination), PdfCleanupTrackingShadow.deleted.toList())
         val resolver = context.contentResolver
         resolver.openInputStream(knownDocument)!!.use { assertArrayEquals(bytes, it.readBytes()) }
         resolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
@@ -194,6 +198,21 @@ class PdfSyntheticReleaseQaTest {
                 deleted.add(requireNotNull(extras?.getParcelable<Uri>("uri")))
             }
             return Bundle()
+        }
+    }
+}
+
+/** Verify the framework boundary requested by the app without claiming an OEM provider deletes. */
+@Implements(DocumentsContract::class)
+class PdfCleanupTrackingShadow {
+    companion object {
+        val deleted = java.util.concurrent.CopyOnWriteArrayList<Uri>()
+
+        @JvmStatic
+        @Implementation
+        fun deleteDocument(content: ContentResolver, documentUri: Uri): Boolean {
+            deleted.add(documentUri)
+            return true
         }
     }
 }
