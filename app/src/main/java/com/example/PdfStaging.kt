@@ -20,6 +20,8 @@ internal suspend fun copyPdfBytes(input: InputStream, output: OutputStream): Lon
     while (true) {
         currentCoroutineContext().ensureActive()
         val count = input.read(buffer)
+        // A provider read can return after the caller cancelled the export.
+        currentCoroutineContext().ensureActive()
         if (count < 0) break
         total += count
         if (total > MAX_PDF_BYTES) throw IOException("PDF exceeds 256 MiB")

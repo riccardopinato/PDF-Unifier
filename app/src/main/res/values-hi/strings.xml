@@ -105,4 +105,12 @@
     <string name="toast_share_error">साझाकरण त्रुटि: %1$s</string>
     <string name="unknown_size">अज्ञात आकार</string>
     <string name="default_doc_name">दस्तावेज़</string>
+    <string name="pdf_send_size_title">भेजने के लिए तैयार</string>
+    <string name="pdf_send_size_choose">फ़ाइल का अधिकतम आकार चुनें। 1 MB = 10,00,000 बाइट।</string>
+    <string name="pdf_send_size_prepare">पूर्वावलोकन तैयार करें</string>
+    <string name="pdf_send_size_stats">मूल: %1$,d बाइट • कॉपी: %2$,d बाइट • सीमा: %3$,d बाइट</string>
+    <string name="pdf_send_size_unchanged">चित्रों को दोबारा संपीड़ित नहीं किया गया। कॉपी मूल जैसी है।</string>
+    <string name="pdf_send_size_recompressed">दोबारा संपीड़ित चित्र: %1$d। उनकी गुणवत्ता कम हो सकती है।</string>
+    <string name="pdf_send_size_limit_missed">सुरक्षित संपीड़न से सीमा पूरी नहीं हुई। कोई फ़ाइल सहेजी नहीं गई।</string>
+    <string name="pdf_send_size_unit">%1$d MB</string>
 </resources>

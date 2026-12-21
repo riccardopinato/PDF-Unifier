@@ -105,4 +105,12 @@
     <string name="toast_share_error">分享错误：%1$s</string>
     <string name="unknown_size">未知大小</string>
     <string name="default_doc_name">文档</string>
+    <string name="pdf_send_size_title">准备发送</string>
+    <string name="pdf_send_size_choose">请选择文件大小上限。1 MB = 1,000,000 字节。</string>
+    <string name="pdf_send_size_prepare">生成预览</string>
+    <string name="pdf_send_size_stats">原文件：%1$,d 字节 • 副本：%2$,d 字节 • 上限：%3$,d 字节</string>
+    <string name="pdf_send_size_unchanged">未重新压缩图像，副本与原文件相同。</string>
+    <string name="pdf_send_size_recompressed">重新压缩的图像：%1$d 张。画质可能降低。</string>
+    <string name="pdf_send_size_limit_missed">保守压缩未达到大小上限，未保存任何文件。</string>
+    <string name="pdf_send_size_unit">%1$d MB</string>
 </resources>

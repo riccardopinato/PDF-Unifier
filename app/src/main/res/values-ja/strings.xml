@@ -105,4 +105,12 @@
     <string name="toast_share_error">共有エラー: %1$s</string>
     <string name="unknown_size">サイズ不明</string>
     <string name="default_doc_name">ドキュメント</string>
+    <string name="pdf_send_size_title">送信用に準備</string>
+    <string name="pdf_send_size_choose">ファイルサイズの上限を選択してください。1 MB = 1,000,000 バイト。</string>
+    <string name="pdf_send_size_prepare">プレビューを作成</string>
+    <string name="pdf_send_size_stats">元のファイル: %1$,d バイト • コピー: %2$,d バイト • 上限: %3$,d バイト</string>
+    <string name="pdf_send_size_unchanged">画像の再圧縮はありません。コピーは元のファイルと同じです。</string>
+    <string name="pdf_send_size_recompressed">再圧縮した画像: %1$d 件。画質が低下することがあります。</string>
+    <string name="pdf_send_size_limit_missed">安全性を重視した圧縮では上限を満たせませんでした。ファイルは保存されていません。</string>
+    <string name="pdf_send_size_unit">%1$d MB</string>
 </resources>

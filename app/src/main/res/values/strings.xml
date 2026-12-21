@@ -143,4 +143,12 @@
     <string name="toast_share_error">Sharing error: %1$s</string>
     <string name="unknown_size">Unknown size</string>
     <string name="default_doc_name">Document</string>
+    <string name="pdf_send_size_title">Ready to send</string>
+    <string name="pdf_send_size_choose">Choose the maximum file size. 1 MB = 1,000,000 bytes.</string>
+    <string name="pdf_send_size_prepare">Prepare preview</string>
+    <string name="pdf_send_size_stats">Original: %1$,d bytes • Copy: %2$,d bytes • Limit: %3$,d bytes</string>
+    <string name="pdf_send_size_unchanged">No image recompression. The copy is unchanged.</string>
+    <string name="pdf_send_size_recompressed">Images recompressed: %1$d. Image quality may be lower.</string>
+    <string name="pdf_send_size_limit_missed">The safe compression setting could not meet this limit. Nothing was saved.</string>
+    <string name="pdf_send_size_unit">%1$d MB</string>
 </resources>

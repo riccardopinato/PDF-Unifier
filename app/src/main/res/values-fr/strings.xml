@@ -105,4 +105,12 @@
     <string name="toast_share_error">Erreur de partage : %1$s</string>
     <string name="unknown_size">Taille inconnue</string>
     <string name="default_doc_name">Document</string>
+    <string name="pdf_send_size_title">Prêt à envoyer</string>
+    <string name="pdf_send_size_choose">Choisissez la taille maximale. 1 Mo = 1 000 000 octets.</string>
+    <string name="pdf_send_size_prepare">Préparer l’aperçu</string>
+    <string name="pdf_send_size_stats">Original : %1$,d octets • Copie : %2$,d octets • Limite : %3$,d octets</string>
+    <string name="pdf_send_size_unchanged">Aucune image recompressée. La copie est identique.</string>
+    <string name="pdf_send_size_recompressed">Images recompressées : %1$d. Leur qualité peut être inférieure.</string>
+    <string name="pdf_send_size_limit_missed">La compression prudente n’a pas atteint la limite. Aucun fichier enregistré.</string>
+    <string name="pdf_send_size_unit">%1$d Mo</string>
 </resources>
