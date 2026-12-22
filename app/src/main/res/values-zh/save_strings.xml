@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">将副本另存为…</string>
+    <string name="pdf_save_success">副本已保存到所选位置，源文档已保留。</string>
+    <string name="pdf_save_failed">未能完成复制。源文档仍可使用。如果提供程序拒绝清理，请删除目标位置的不完整文件。</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="pdf_compress_action">Сжать PDF</string>
+    <string name="pdf_compress_explanation" formatted="false">Оптимизирует подходящие непрозрачные изображения RGB с качеством JPEG 85. Детализация изображений может снизиться. При экономии менее 2% сохраняются исходные байты.</string>
+    <string name="pdf_compress_report">%1$s → %2$s. Оптимизировано изображений: %3$d.</string>
+    <string name="pdf_compress_unchanged">Подходящего уменьшения размера не достигнуто: исходные байты сохранены. Возможно, документ уже оптимизирован или содержит защищённые изображения, подписи, шифрование или формы.</string>
+    <string name="pdf_compress_checkbox">Щадящая оптимизация изображений; уменьшение размера не гарантируется.</string>
+</resources>

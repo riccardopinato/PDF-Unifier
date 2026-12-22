@@ -1,0 +1,7 @@
+<resources>
+    <string name="pdf_compress_action">压缩 PDF</string>
+    <string name="pdf_compress_explanation" formatted="false">使用 JPEG 质量值 85 优化符合条件的不透明 RGB 图像。图像细节可能减少。如果缩减幅度不足 2%，则保留原始字节。</string>
+    <string name="pdf_compress_report">%1$s → %2$s。已优化图像：%3$d。</string>
+    <string name="pdf_compress_unchanged">未能适当缩减文件大小：已保留原始字节。文档可能已经过优化，或包含受保护的图像、签名、加密内容或表单。</string>
+    <string name="pdf_compress_checkbox">保守的图像优化；不保证文件大小减小。</string>
+</resources>

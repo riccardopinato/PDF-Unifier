@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">名前を付けてコピーを保存…</string>
+    <string name="pdf_save_success">選択した場所にコピーを保存しました。元の文書は保持されています。</string>
+    <string name="pdf_save_failed">コピーを完了できませんでした。元の文書は引き続き利用できます。プロバイダが後処理を拒否した場合は、不完全な保存先ファイルを削除してください。</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="pdf_compress_action">PDF संपीड़ित करें</string>
+    <string name="pdf_compress_explanation" formatted="false">उपयुक्त अपारदर्शी RGB छवियों को JPEG गुणवत्ता 85 के साथ अनुकूलित करता है। छवि का विवरण कम हो सकता है। यदि बचत 2% से कम है तो मूल बाइट बनाए रखता है।</string>
+    <string name="pdf_compress_report">%1$s → %2$s। अनुकूलित छवियाँ: %3$d।</string>
+    <string name="pdf_compress_unchanged">उपयुक्त आकार में कमी नहीं हुई: मूल बाइट बनाए रखे गए। दस्तावेज़ पहले से अनुकूलित हो सकता है या उसमें संरक्षित छवियाँ, हस्ताक्षर, एन्क्रिप्शन या फ़ॉर्म हो सकते हैं।</string>
+    <string name="pdf_compress_checkbox">सावधानीपूर्वक छवि अनुकूलन; आकार घटने की गारंटी नहीं है।</string>
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+    <string name="pdf_compress_action">ضغط PDF</string>
+    <string name="pdf_compress_explanation" formatted="false">يحسّن صور RGB المعتمة المؤهلة باستخدام JPEG بجودة 85. قد تقل تفاصيل الصورة. يحتفظ بالبايتات الأصلية إذا كان التوفير أقل من 2%.</string>
+    <string name="pdf_compress_report">قبل: %1$s • بعد: %2$s. الصور المحسّنة: %3$d.</string>
+    <string name="pdf_compress_unchanged">لا يوجد تخفيض مناسب: تم الاحتفاظ بالبايتات الأصلية. قد يكون المستند محسّناً بالفعل أو يحتوي على صور محمية أو توقيعات أو تشفير أو نماذج.</string>
+    <string name="pdf_compress_checkbox">تحسين محافظ للصور؛ لا يمكن ضمان تقليل الحجم.</string>
+</resources>
