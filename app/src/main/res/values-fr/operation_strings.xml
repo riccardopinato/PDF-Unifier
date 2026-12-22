@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">Le PDF a été enregistré, mais la mise à jour de l’historique a échoué. Vous pouvez toujours l’ouvrir ou le partager ici.</string>
+    <string name="pdf_password_required">Un mot de passe est nécessaire pour ouvrir ce PDF. L’ouverture des PDF sources protégés n’est pas encore prise en charge.</string>
+    <string name="pdf_access_denied">Impossible d’accéder à ce document. Sélectionnez-le à nouveau.</string>
+</resources>

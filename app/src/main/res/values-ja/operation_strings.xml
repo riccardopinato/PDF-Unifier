@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">PDFは保存されましたが、履歴を正しく更新できませんでした。ここから引き続き開いたり共有したりできます。</string>
+    <string name="pdf_password_required">このPDFを開くにはパスワードが必要です。パスワードで保護された入力PDFを開く機能にはまだ対応していません。</string>
+    <string name="pdf_access_denied">このドキュメントにアクセスできません。もう一度選択してください。</string>
+</resources>

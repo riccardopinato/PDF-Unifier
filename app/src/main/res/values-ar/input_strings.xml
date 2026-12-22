@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_input_unreadable">تعذّرت قراءة المستند المحدد.</string>
+    <string name="pdf_input_empty">المستند المحدد فارغ.</string>
+    <string name="pdf_input_limit">اختر 100 ملف كحد أقصى لكل عملية.</string>
+</resources>

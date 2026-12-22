@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_input_unreadable">चुने गए दस्तावेज़ को पढ़ा नहीं जा सका।</string>
+    <string name="pdf_input_empty">चुना गया दस्तावेज़ खाली है।</string>
+    <string name="pdf_input_limit">हर प्रक्रिया के लिए अधिकतम 100 फ़ाइलें चुनें।</string>
+</resources>

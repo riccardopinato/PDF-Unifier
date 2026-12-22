@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">O PDF foi salvo, mas não foi possível atualizar o histórico corretamente. Você ainda pode abri-lo ou compartilhá-lo aqui.</string>
+    <string name="pdf_password_required">É necessária uma senha para abrir este PDF. A abertura de PDFs de origem protegidos ainda não é compatível.</string>
+    <string name="pdf_access_denied">Não é possível acessar este documento. Selecione-o novamente.</string>
+</resources>

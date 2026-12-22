@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">Die PDF wurde gespeichert, der Verlauf konnte jedoch nicht korrekt aktualisiert werden. Du kannst sie hier weiterhin öffnen oder teilen.</string>
+    <string name="pdf_password_required">Zum Öffnen dieser PDF ist ein Passwort erforderlich. Das Öffnen geschützter PDF-Eingabedateien wird noch nicht unterstützt.</string>
+    <string name="pdf_access_denied">Auf dieses Dokument kann nicht zugegriffen werden. Wähle es erneut aus.</string>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">PDF फ़ाइल सहेज ली गई है, लेकिन इतिहास सही ढंग से अपडेट नहीं हो सका। आप इसे अब भी यहाँ से खोल या साझा कर सकते हैं।</string>
+    <string name="pdf_password_required">इस PDF को खोलने के लिए पासवर्ड ज़रूरी है। पासवर्ड से सुरक्षित मूल PDF फ़ाइलें खोलने की सुविधा अभी उपलब्ध नहीं है।</string>
+    <string name="pdf_access_denied">इस दस्तावेज़ तक पहुँच उपलब्ध नहीं है। इसे फिर से चुनें।</string>
+</resources>

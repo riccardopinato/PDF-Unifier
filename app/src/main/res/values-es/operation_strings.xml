@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">El PDF se ha guardado, pero no se ha podido actualizar correctamente el historial. Aún puedes abrirlo o compartirlo desde aquí.</string>
+    <string name="pdf_password_required">Este PDF requiere una contraseña para abrirse. Todavía no se admite abrir archivos PDF de origen protegidos.</string>
+    <string name="pdf_access_denied">No se puede acceder a este documento. Selecciónalo de nuevo.</string>
+</resources>

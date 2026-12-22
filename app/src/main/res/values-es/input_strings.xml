@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_input_unreadable">No se ha podido leer el documento seleccionado.</string>
+    <string name="pdf_input_empty">El documento seleccionado está vacío.</string>
+    <string name="pdf_input_limit">Selecciona un máximo de 100 archivos por operación.</string>
+</resources>

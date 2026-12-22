@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">تم حفظ ملف PDF، لكن تعذّر تحديث السجل بشكل صحيح. لا يزال بإمكانك فتحه أو مشاركته من هنا.</string>
+    <string name="pdf_password_required">يتطلب فتح ملف PDF هذا كلمة مرور. فتح ملفات PDF الأصلية المحمية غير مدعوم بعد.</string>
+    <string name="pdf_access_denied">لا يمكن الوصول إلى هذا المستند. اختره مرة أخرى.</string>
+</resources>

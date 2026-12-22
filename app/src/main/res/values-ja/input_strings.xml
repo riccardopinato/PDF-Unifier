@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_input_unreadable">選択したドキュメントを読み込めませんでした。</string>
+    <string name="pdf_input_empty">選択したドキュメントは空です。</string>
+    <string name="pdf_input_limit">1回の操作で最大100個のファイルを選択してください。</string>
+</resources>
