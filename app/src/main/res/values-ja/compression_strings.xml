@@ -1,0 +1,7 @@
+<resources>
+    <string name="pdf_compress_action">PDFを圧縮</string>
+    <string name="pdf_compress_explanation" formatted="false">対象となる不透明なRGB画像をJPEG品質85で最適化します。画像の細部が失われる場合があります。削減率が2%未満の場合は元のバイト列を保持します。</string>
+    <string name="pdf_compress_report">%1$s → %2$s。最適化した画像: %3$d。</string>
+    <string name="pdf_compress_unchanged">十分な削減ができなかったため、元のバイト列を保持しました。文書が既に最適化されているか、保護された画像、署名、暗号化、フォームを含んでいる可能性があります。</string>
+    <string name="pdf_compress_checkbox">保守的な画像最適化を行いますが、サイズの削減は保証されません。</string>
+</resources>

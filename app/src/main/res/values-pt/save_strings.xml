@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">Salvar uma cópia como…</string>
+    <string name="pdf_save_success">Cópia salva no destino selecionado. O documento original foi mantido.</string>
+    <string name="pdf_save_failed">Não foi possível concluir a cópia. O documento original continua disponível. Se o provedor recusou a limpeza, remova o arquivo incompleto no destino.</string>
+</resources>

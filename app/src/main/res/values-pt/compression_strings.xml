@@ -1,0 +1,7 @@
+<resources>
+    <string name="pdf_compress_action">Comprimir PDF</string>
+    <string name="pdf_compress_explanation" formatted="false">Otimiza imagens RGB opacas elegíveis com qualidade JPEG 85. Os detalhes das imagens podem diminuir. Mantém os bytes originais se a redução for inferior a 2%.</string>
+    <string name="pdf_compress_report">%1$s → %2$s. Imagens otimizadas: %3$d.</string>
+    <string name="pdf_compress_unchanged">Sem redução adequada: os bytes originais foram mantidos. O documento pode já estar otimizado ou conter imagens protegidas, assinaturas, criptografia ou formulários.</string>
+    <string name="pdf_compress_checkbox">Otimização conservadora de imagens; a redução do tamanho não é garantida.</string>
+</resources>
