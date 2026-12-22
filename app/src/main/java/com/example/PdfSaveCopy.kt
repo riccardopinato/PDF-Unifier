@@ -7,6 +7,9 @@ import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -49,31 +52,50 @@ private suspend fun writeNewPdfCopy(
     context: Context, destination: Uri, name: String, stage: suspend () -> File,
 ): String {
     val resolver = context.contentResolver
+    var outputOpened = false
+    var writeComplete = false
     try {
-        // Resolve/stage the input before opening the new destination for writing.
+        // ACTION_CREATE_DOCUMENT promises a new document, not replacement.
+        // Fail closed on a provider that returns occupied or unreadable content.
         val source = stage()
         val expectedBytes = source.length()
-        val written = (resolver.openOutputStream(destination, "wt")
-            ?: throw IOException(context.getString(R.string.pdf_save_failed))).use { output ->
-            source.inputStream().use { input -> copyPdfBytes(input, output) }
+        if (expectedBytes <= 0) throw IOException(context.getString(R.string.pdf_save_failed))
+        val written = source.inputStream().use { input ->
+            (resolver.openInputStream(destination)
+                ?: throw IOException(context.getString(R.string.pdf_save_failed))).use { current ->
+                if (current.read() != -1) throw IOException(context.getString(R.string.pdf_save_failed))
+            }
+            currentCoroutineContext().ensureActive()
+            // Providers do not guarantee an atomic check-and-open operation.
+            val output = resolver.openOutputStream(destination, "wt")
+                ?: throw IOException(context.getString(R.string.pdf_save_failed))
+            outputOpened = true
+            output.use { copyPdfBytes(input, it) }
         }
         if (written != expectedBytes) throw IOException(context.getString(R.string.pdf_save_failed))
+        writeComplete = true
         try {
             resolver.takePersistableUriPermission(destination,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        } catch (_: SecurityException) { /* Provider may grant session-only access. */ }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* Provider may grant session-only access. Copy is already complete. */ }
         var actualName = pdfCopyName(name)
         try {
             resolver.query(destination, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                 if (it.moveToFirst() && !it.isNull(0)) actualName = it.getString(0)
             }
-        } catch (_: Exception) { /* Display name is optional; the copy is already complete. */ }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { /* Display name is optional; the copy is already complete. */ }
         return actualName
     } catch (failure: Exception) {
-        // Only a newly created output is eligible for this cleanup.
-        withContext(NonCancellable + Dispatchers.IO) {
-            try { DocumentsContract.deleteDocument(resolver, destination) }
-            catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+        // Best-effort cleanup only after observing an empty CreateDocument
+        // destination and obtaining its write stream, never on a prewrite
+        // failure or after a complete copy. Provider races are not atomic.
+        if (outputOpened && !writeComplete) {
+            withContext(NonCancellable + Dispatchers.IO) {
+                try { DocumentsContract.deleteDocument(resolver, destination) }
+                catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+            }
         }
         throw failure
     }
