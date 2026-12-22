@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">Enregistrer une copie sous…</string>
+    <string name="pdf_save_success">Copie enregistrée à la destination sélectionnée. Le document source a été conservé.</string>
+    <string name="pdf_save_failed">Impossible de terminer la copie. Le document source reste disponible. Si le fournisseur a refusé le nettoyage, supprimez le fichier de destination incomplet.</string>
+</resources>

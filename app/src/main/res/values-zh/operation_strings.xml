@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">PDF 已保存，但无法正确更新历史记录。你仍然可以在此处打开或分享它。</string>
+    <string name="pdf_password_required">打开此 PDF 需要密码。暂不支持打开受密码保护的源 PDF 文件。</string>
+    <string name="pdf_access_denied">无法访问此文档。请重新选择。</string>
+</resources>

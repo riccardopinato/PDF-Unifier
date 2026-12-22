@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_history_warning">PDF сохранён, но не удалось корректно обновить историю. Вы по-прежнему можете открыть его или поделиться им здесь.</string>
+    <string name="pdf_password_required">Для открытия этого PDF требуется пароль. Открытие защищённых исходных PDF пока не поддерживается.</string>
+    <string name="pdf_access_denied">Нет доступа к этому документу. Выберите его снова.</string>
+</resources>

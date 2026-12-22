@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">प्रति इस रूप में सहेजें…</string>
+    <string name="pdf_save_success">चुने गए स्थान पर प्रति सहेज दी गई है। मूल दस्तावेज़ बनाए रखा गया है।</string>
+    <string name="pdf_save_failed">प्रति पूरी नहीं हो सकी। मूल दस्तावेज़ अभी भी उपलब्ध है। यदि प्रदाता ने सफ़ाई की अनुमति नहीं दी, तो अधूरी गंतव्य फ़ाइल हटा दें।</string>
+</resources>

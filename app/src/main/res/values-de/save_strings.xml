@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">Kopie speichern unter…</string>
+    <string name="pdf_save_success">Kopie am ausgewählten Ziel gespeichert. Das Quelldokument wurde beibehalten.</string>
+    <string name="pdf_save_failed">Die Kopie konnte nicht vollständig gespeichert werden. Das Quelldokument ist weiterhin verfügbar. Falls der Anbieter die Bereinigung verweigert hat, entfernen Sie die unvollständige Zieldatei.</string>
+</resources>

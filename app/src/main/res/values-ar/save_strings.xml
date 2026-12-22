@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_save_as">حفظ نسخة باسم…</string>
+    <string name="pdf_save_success">تم حفظ النسخة في الوجهة المحددة. تم الاحتفاظ بالمستند المصدر.</string>
+    <string name="pdf_save_failed">تعذر إكمال حفظ النسخة. لا يزال المستند المصدر متاحاً. إذا رفض المزوّد التنظيف، احذف ملف الوجهة غير المكتمل.</string>
+</resources>

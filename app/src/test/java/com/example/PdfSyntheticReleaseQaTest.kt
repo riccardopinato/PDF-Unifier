@@ -96,6 +96,7 @@ class PdfSyntheticReleaseQaTest {
             assertEquals(bytes.size.toLong(), prepared.preview.report.afterBytes)
             assertArrayEquals(bytes, checkNotNull(prepared.file).readBytes())
             fixtureAt(source, "source changed after preview".toByteArray())
+            fixtureAt(destination, byteArrayOf())
             val output = ByteArrayOutputStream()
             resolver.registerOutputStream(destination, output)
             savePreparedPdfCopy(context, prepared, destination, "Ready.pdf")
@@ -191,6 +192,7 @@ class PdfSyntheticReleaseQaTest {
     @Test fun successfulSaveCopiesTheEntireSyntheticDocument() = runBlocking {
         val bytes = pdf(withText = true)
         fixtureAt(source, bytes)
+        fixtureAt(destination, byteArrayOf())
         val output = ByteArrayOutputStream()
         resolver.registerOutputStream(destination, output)
         val provider = DeleteRecorder()
@@ -206,6 +208,7 @@ class PdfSyntheticReleaseQaTest {
         val bytes = pdf(withText = true)
         fixtureAt(source, bytes)
         fixtureAt(knownDocument, bytes)
+        fixtureAt(destination, byteArrayOf())
         val writeFailure = IOException("synthetic disk-full after a partial write")
         val partial = ByteArrayOutputStream()
         resolver.registerOutputStream(destination, object : OutputStream() {
@@ -230,13 +233,118 @@ class PdfSyntheticReleaseQaTest {
         assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
     }
 
-    private class DeleteRecorder : ContentProvider() {
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun nonemptyDestinationIncludingSourceAliasIsNeverOpenedOrDeleted() = runBlocking {
+        val bytes = pdf(withText = true)
+        fixtureAt(source, bytes)
+        val prepared = preparePdfSendCopy(context, source, bytes.size.toLong())
+        try {
+            for (target in listOf(destination, knownDocument)) {
+                // destination models a distinct provider URI to the original bytes.
+                fixtureAt(target, bytes)
+                var outputOpens = 0
+                resolver.registerOutputStreamSupplier(target) {
+                    outputOpens++
+                    ByteArrayOutputStream()
+                }
+                PdfCleanupTrackingShadow.deleted.clear()
+                val saves = listOf<suspend () -> String>(
+                    { savePdfCopy(context, source, target, "Copy.pdf") },
+                    { savePreparedPdfCopy(context, prepared, target, "Copy.pdf") }
+                )
+                for (save in saves) {
+                    try { save(); fail("Occupied provider destination must be refused") }
+                    catch (_: IOException) { }
+                }
+                assertEquals(0, outputOpens)
+                assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+                context.contentResolver.openInputStream(target)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+            }
+            context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+        } finally { prepared.file?.delete() }
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun stagingFailureDoesNotOpenOrDeleteAnExistingDestination() = runBlocking {
+        fixtureAt(source, byteArrayOf())
+        val bytes = pdf()
+        fixtureAt(knownDocument, bytes)
+        var outputOpens = 0
+        resolver.registerOutputStreamSupplier(knownDocument) { outputOpens++; ByteArrayOutputStream() }
+        PdfCleanupTrackingShadow.deleted.clear()
+        try { savePdfCopy(context, source, knownDocument, "Copy.pdf"); fail("Empty source must fail") }
+        catch (_: IOException) { }
+        assertEquals(0, outputOpens)
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+        context.contentResolver.openInputStream(knownDocument)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun unreadableDestinationIsNotOpenedForWritingOrDeleted() = runBlocking {
+        fixtureAt(source, pdf())
+        resolver.registerInputStreamSupplier(destination) { throw SecurityException("synthetic read denial") }
+        var outputOpens = 0
+        resolver.registerOutputStreamSupplier(destination) { outputOpens++; ByteArrayOutputStream() }
+        PdfCleanupTrackingShadow.deleted.clear()
+        try { savePdfCopy(context, source, destination, "Copy.pdf"); fail("Unknown contents must fail") }
+        catch (_: SecurityException) { }
+        assertEquals(0, outputOpens)
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun outputOpenFailureDoesNotDeleteTheDestination() = runBlocking {
+        fixtureAt(source, pdf())
+        fixtureAt(destination, byteArrayOf())
+        resolver.registerOutputStreamSupplier(destination) { throw IOException("synthetic output open failure") }
+        PdfCleanupTrackingShadow.deleted.clear()
+        try { savePdfCopy(context, source, destination, "Copy.pdf"); fail("Open failure must fail") }
+        catch (failure: IOException) { assertEquals("synthetic output open failure", failure.message) }
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun outputCloseFailureRequestsCleanupOnlyAfterWriting() = runBlocking {
+        val bytes = pdf()
+        fixtureAt(source, bytes)
+        fixtureAt(destination, byteArrayOf())
+        val written = ByteArrayOutputStream()
+        resolver.registerOutputStream(destination, object : OutputStream() {
+            override fun write(b: Int) = written.write(b)
+            override fun write(b: ByteArray, off: Int, len: Int) = written.write(b, off, len)
+            override fun close() { throw IOException("synthetic close failure") }
+        })
+        PdfCleanupTrackingShadow.deleted.clear()
+        try { savePdfCopy(context, source, destination, "Copy.pdf"); fail("Close failure must fail") }
+        catch (failure: IOException) { assertEquals("synthetic close failure", failure.message) }
+        assertArrayEquals(bytes, written.toByteArray())
+        assertEquals(listOf(destination), PdfCleanupTrackingShadow.deleted.toList())
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun metadataCancellationAfterCompleteCopyDoesNotDeleteOutput() = runBlocking {
+        val bytes = pdf()
+        fixtureAt(source, bytes)
+        fixtureAt(destination, byteArrayOf())
+        val output = ByteArrayOutputStream()
+        resolver.registerOutputStream(destination, output)
+        ShadowContentResolver.registerProviderInternal("pdfqa.fixture", DeleteRecorder(cancelMetadata = true))
+        PdfCleanupTrackingShadow.deleted.clear()
+        try { savePdfCopy(context, source, destination, "Copy.pdf"); fail("Cancellation must propagate") }
+        catch (_: CancellationException) { }
+        assertArrayEquals(bytes, output.toByteArray())
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    private class DeleteRecorder(private val cancelMetadata: Boolean = false) : ContentProvider() {
         val deleted = mutableListOf<Uri>()
         override fun onCreate() = true
         override fun getType(uri: Uri): String = "application/pdf"
         override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
-            selectionArgs: Array<out String>?, sortOrder: String?): Cursor =
-            MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("provider-name.pdf")) }
+            selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+            if (cancelMetadata) throw CancellationException("synthetic metadata cancellation")
+            return MatrixCursor(arrayOf(OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf("provider-name.pdf")) }
+        }
         override fun insert(uri: Uri, values: ContentValues?): Uri? = null
         override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
         override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0

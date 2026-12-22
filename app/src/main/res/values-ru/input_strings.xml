@@ -1,0 +1,5 @@
+<resources>
+    <string name="pdf_input_unreadable">Не удалось прочитать выбранный документ.</string>
+    <string name="pdf_input_empty">Выбранный документ пуст.</string>
+    <string name="pdf_input_limit">Выберите не более 100 файлов за одну операцию.</string>
+</resources>
