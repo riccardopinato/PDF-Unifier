@@ -84,7 +84,6 @@ import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.LosslessFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
-import com.tom_roush.pdfbox.text.PDFTextStripper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -389,7 +388,10 @@ fun PdfUnifierScreen(
     // Modal Bottom Sheet Testo Estratto
     if (showExtractedTextSheet && extractedTextResult != null) {
         ModalBottomSheet(
-            onDismissRequest = { showExtractedTextSheet = false },
+            onDismissRequest = {
+                showExtractedTextSheet = false
+                model.extractedTextResult.value = null
+            },
             containerColor = Color(0xFF1E1E1E),
             scrimColor = Color.Black.copy(alpha = 0.65f)
         ) {
@@ -2214,19 +2216,6 @@ private fun rotatePdfPages(inputFile: File, outputFile: File, angleDegrees: Int)
         document.save(outputFile)
     } finally {
         try { document.close() } catch (_: Exception) {}
-    }
-}
-
-/**
- * Estrae interamente il testo leggibile contenuto all'interno di un file PDF.
- * @param inputFile Il file PDF da scansionare.
- * @return Il testo estratto sotto forma di stringa.
- */
-private fun extractTextFromPdf(inputFile: File, cacheDirectory: File): String {
-    val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()
-        .setTempDir(cacheDirectory)
-    return PDDocument.load(inputFile, memory).use { document ->
-        PDFTextStripper().getText(document)?.trim().orEmpty()
     }
 }
 

@@ -267,6 +267,7 @@ internal class PdfViewModel(
         pendingShare.value = null
         showHistoryBottomSheet.value = false
         showExtractedTextSheet.value = false
+        extractedTextResult.value = null
         return true
     }
 
@@ -306,6 +307,8 @@ internal class PdfViewModel(
     }
 
     private fun describeError(failure: Exception): String = when (failure) {
+        is PdfTextExtractionLimit -> app.getString(R.string.pdf_extract_too_complex)
+        is PdfTextExtractionRestricted -> app.getString(R.string.pdf_extract_restricted)
         is InvalidPasswordException -> app.getString(R.string.pdf_password_required)
         is SecurityException -> app.getString(R.string.pdf_access_denied)
         else -> failure.localizedMessage ?: app.getString(R.string.operation_error_title)

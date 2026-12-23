@@ -146,6 +146,73 @@ class PdfSyntheticReleaseQaTest {
         PDDocument.load(bytes).use { assertEquals(90, it.getPage(pages - 1).rotation) }
     }
 
+    @Test fun longExtractionFailsWithoutReturningTruncatedTextAndCleansStaging() = runBlocking {
+        val bytes = ByteArrayOutputStream().use { output ->
+            PDDocument().use { document ->
+                repeat(60) {
+                    val page = PDPage(PDRectangle.A4)
+                    document.addPage(page)
+                    PDPageContentStream(document, page).use { stream ->
+                        stream.beginText()
+                        stream.setFont(PDType1Font.HELVETICA, 8f)
+                        stream.newLineAtOffset(24f, 750f)
+                        repeat(20) {
+                            stream.showText("x".repeat(60))
+                            stream.newLineAtOffset(0f, -12f)
+                        }
+                        stream.endText()
+                    }
+                }
+                document.save(output)
+            }
+            output.toByteArray()
+        }
+        // Negative control: prove this fixture exercises the old unbounded path.
+        PDDocument.load(bytes).use {
+            assertTrue(com.tom_roush.pdfbox.text.PDFTextStripper().getText(it).length > MAX_EXTRACTED_TEXT_CHARS)
+        }
+        fixtureAt(source, bytes)
+        try {
+            AndroidPdfEngine(context).extractText(source.toString())
+            fail("A too-large extraction must fail without showing partial text")
+        } catch (_: PdfTextExtractionLimit) { }
+        assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
+    }
+
+    @Test fun ownerRestrictedExtractionRespectsPermissionWithEmptyUserPassword() = runBlocking {
+        val bytes = ByteArrayOutputStream().use { output ->
+            PDDocument().use { document ->
+                document.addPage(PDPage())
+                val permissions = AccessPermission().apply { setCanExtractContent(false) }
+                document.protect(StandardProtectionPolicy("synthetic-owner-only", "", permissions).apply {
+                    encryptionKeyLength = 128
+                })
+                document.save(output)
+            }
+            output.toByteArray()
+        }
+        PDDocument.load(bytes).use { assertFalse(it.currentAccessPermission.canExtractContent()) }
+        fixtureAt(source, bytes)
+        try {
+            AndroidPdfEngine(context).extractText(source.toString())
+            fail("Permission to render is not permission to extract")
+        } catch (_: PdfTextExtractionRestricted) { }
+        assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
+    }
+
+    @Test fun textExtractionObservesCancellationDuringGlyphProcessing() {
+        val bytes = pdf(withText = true)
+        PDDocument.load(bytes).use { document ->
+            var checks = 0
+            try {
+                extractBoundedPdfText(document) {
+                    if (++checks > 8) throw CancellationException("synthetic cancelled parser callback")
+                }
+                fail("Expected cooperative interruption during parse")
+            } catch (_: CancellationException) { assertTrue(checks > 8) }
+        }
+    }
+
     @Test fun malformedPdfDoesNotBecomeAReadableExtractionResult() = runBlocking {
         fixtureAt(source, "%PDF-1.7\ntruncated test fixture; no catalog or trailer".toByteArray())
         try {

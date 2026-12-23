@@ -2,4 +2,6 @@
     <string name="pdf_input_unreadable">Impossible de lire le document sélectionné.</string>
     <string name="pdf_input_empty">Le document sélectionné est vide.</string>
     <string name="pdf_input_limit">Sélectionnez au maximum 100 fichiers par opération.</string>
+    <string name="pdf_extract_too_complex">Le texte extrait est trop volumineux ou complexe. Essayez de diviser le PDF en documents plus petits.</string>
+    <string name="pdf_extract_restricted">Ce PDF ne permet pas l\'extraction du texte.</string>
 </resources>

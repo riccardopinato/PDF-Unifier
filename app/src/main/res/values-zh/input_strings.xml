@@ -2,4 +2,6 @@
     <string name="pdf_input_unreadable">无法读取所选文档。</string>
     <string name="pdf_input_empty">所选文档为空。</string>
     <string name="pdf_input_limit">每次操作最多选择 100 个文件。</string>
+    <string name="pdf_extract_too_complex">提取的文本过长或过于复杂。请尝试将 PDF 拆分为较小的文档。</string>
+    <string name="pdf_extract_restricted">此 PDF 不允许提取文本。</string>
 </resources>
