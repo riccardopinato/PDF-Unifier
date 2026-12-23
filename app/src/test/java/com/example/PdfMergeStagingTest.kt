@@ -225,4 +225,69 @@ class PdfMergeStagingTest {
         } catch (failure: IOException) { assertEquals("Synthetic publication failure", failure.message) }
         assertEquals(before, mergeTemps())
     }
+
+    @Test fun lowCacheBeforeStagingNeverOpensProviderOrPublishes() = runBlocking {
+        resolver.registerInputStreamSupplier(first) { error("Low-space preflight must not open a provider") }
+        val before = mergeTemps()
+        try {
+            mergeMultiplePdfs(context, listOf(first, second), false,
+                availableCacheBytes = { PDF_MERGE_CACHE_RESERVE }) { _, _, _ -> error("Low-space merge must not publish") }
+            fail("Expected insufficient cache error")
+        } catch (failure: IOException) {
+            assertEquals(context.getString(R.string.pdf_merge_storage_insufficient), failure.message)
+        }
+        assertEquals(before, mergeTemps())
+    }
+
+    @Test fun midstreamCacheDepletionClosesProviderAndRemovesEarlierSnapshots() = runBlocking {
+        val a = pdf("FIRST")
+        resolver.registerInputStreamSupplier(first) { ByteArrayInputStream(a) }
+        var free = PDF_MERGE_CACHE_RESERVE + 16L * 1024 * 1024
+        var closed = false
+        var reads = 0
+        resolver.registerInputStreamSupplier(second) {
+            object : InputStream() {
+                override fun read(): Int = error("Expected bounded bulk reads")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    reads++
+                    if (reads == 2) free = PDF_MERGE_CACHE_RESERVE
+                    b[off] = 37
+                    return 1
+                }
+                override fun close() { closed = true }
+            }
+        }
+        val before = mergeTemps()
+        try {
+            mergeMultiplePdfs(context, listOf(first, second), false,
+                availableCacheBytes = { free }) { _, _, _ -> error("Low-space merge must not publish") }
+            fail("Expected insufficient cache error")
+        } catch (failure: IOException) {
+            assertEquals(context.getString(R.string.pdf_merge_storage_insufficient), failure.message)
+        }
+        assertTrue(closed)
+        assertEquals(2, reads)
+        assertEquals(before, mergeTemps())
+        context.contentResolver.openInputStream(first)!!.use { assertArrayEquals(a, it.readBytes()) }
+    }
+
+    @Test fun budgetCapsAggregateEvenIfFreeSpaceSampleLagsAndScratchNeverBecomesUnlimited() {
+        val block = 64L * 1024
+        val reserve = PDF_MERGE_CACHE_RESERVE
+        val aggregate = PdfMergeDiskBudget({ reserve + 10L }, "low")
+        aggregate.beforeStageWrite(6)
+        aggregate.beforeStageWrite(4)
+        try { aggregate.beforeStageWrite(1); fail("Expected aggregate rejection") }
+        catch (failure: IOException) { assertEquals("low", failure.message) }
+        var free = reserve + 256 + 3 * block
+        val scratch = PdfMergeDiskBudget({ free }, "low")
+        scratch.beforeStageWrite(128)
+        assertEquals(3 * block, scratch.scratchLimit(2, false))
+        free = reserve + 128 + 3 * block - 1
+        try { scratch.scratchLimit(2, false); fail("Zero PDFBox partition would become unlimited") }
+        catch (failure: IOException) { assertEquals("low", failure.message) }
+        free = reserve + 128 + 3 * block
+        try { scratch.scratchLimit(2, true); fail("Expected compression headroom rejection") }
+        catch (failure: IOException) { assertEquals("low", failure.message) }
+    }
 }

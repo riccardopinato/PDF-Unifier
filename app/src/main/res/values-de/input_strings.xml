@@ -5,4 +5,5 @@
     <string name="pdf_extract_too_complex">Der extrahierte Text ist zu umfangreich oder komplex. Teile die PDF-Datei in kleinere Dokumente auf.</string>
     <string name="pdf_extract_restricted">Diese PDF-Datei erlaubt keine Textextraktion.</string>
     <string name="pdf_merge_protected_input">Diese geschützte PDF-Datei kann nicht zusammengeführt werden, ohne ihren Schutz zu entfernen.</string>
+    <string name="pdf_merge_storage_insufficient">Nicht genug freier Speicherplatz für eine sichere Zusammenführung. Gib Speicherplatz frei oder führe weniger PDF-Dateien zusammen.</string>
 </resources>

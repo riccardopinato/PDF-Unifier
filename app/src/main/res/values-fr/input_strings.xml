@@ -5,4 +5,5 @@
     <string name="pdf_extract_too_complex">Le texte extrait est trop volumineux ou complexe. Essayez de diviser le PDF en documents plus petits.</string>
     <string name="pdf_extract_restricted">Ce PDF ne permet pas l\'extraction du texte.</string>
     <string name="pdf_merge_protected_input">Ce PDF protégé ne peut pas être fusionné sans supprimer sa protection.</string>
+    <string name="pdf_merge_storage_insufficient">Espace de stockage de travail insuffisant pour fusionner les PDF en toute sécurité. Libérez de l’espace ou fusionnez moins de PDF.</string>
 </resources>

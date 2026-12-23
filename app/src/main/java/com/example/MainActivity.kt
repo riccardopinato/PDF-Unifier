@@ -2312,6 +2312,7 @@ internal suspend fun mergeMultiplePdfs(
     context: Context,
     uris: List<Uri>,
     compress: Boolean,
+    availableCacheBytes: () -> Long = { context.cacheDir.usableSpace },
     publish: (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
     require(uris.size >= 2) { "Select at least two PDFs" }
@@ -2319,6 +2320,9 @@ internal suspend fun mergeMultiplePdfs(
     val coroutine = kotlinx.coroutines.currentCoroutineContext()
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val outputFileName = "PDF_Unito_$timeStamp.pdf"
+    val noSpace = context.getString(R.string.pdf_merge_storage_insufficient)
+    val budget = PdfMergeDiskBudget(availableCacheBytes, noSpace)
+    budget.checkAdditional(0)
     val tempFile = File.createTempFile("pdf_merge_", ".pdf", context.cacheDir)
     val staged = mutableListOf<File>()
     try {
@@ -2340,20 +2344,23 @@ internal suspend fun mergeMultiplePdfs(
         merger.destinationFileName = tempFile.absolutePath
         for (uri in uris) {
             coroutine.ensureActive()
-            val snapshot = stagePdf(context, uri)
+            val snapshot = stagePdf(context, uri, budget::beforeStageWrite)
             staged.add(snapshot)
             merger.addSource(snapshot)
         }
         coroutine.ensureActive()
-        val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()
+        val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly(budget.scratchLimit(uris.size, compress))
             .setTempDir(context.cacheDir)
         merger.mergeDocuments(memory)
         coroutine.ensureActive()
+        staged.forEach { it.delete() }
         if (compress) {
+            budget.checkAdditional(tempFile.length())
             val uncompressedTemp = File.createTempFile("pdf_merge_raw_", ".pdf", context.cacheDir)
             try {
                 tempFile.copyTo(uncompressedTemp, overwrite = true)
                 coroutine.ensureActive()
+                budget.checkAdditional(0)
                 compressPdfOffline(uncompressedTemp, tempFile)
             } finally {
                 uncompressedTemp.delete()
@@ -2361,6 +2368,9 @@ internal suspend fun mergeMultiplePdfs(
         }
         coroutine.ensureActive()
         Pair(publish(context, tempFile, outputFileName), outputFileName)
+    } catch (failure: java.io.IOException) {
+        if (budget.isLowSpace(failure)) throw java.io.IOException(noSpace, failure)
+        throw failure
     } finally {
         staged.forEach { it.delete() }
         tempFile.delete()

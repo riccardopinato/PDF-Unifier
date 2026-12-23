@@ -5,4 +5,5 @@
     <string name="pdf_extract_too_complex">Извлекаемый текст слишком объёмный или сложный. Попробуйте разделить PDF на более мелкие документы.</string>
     <string name="pdf_extract_restricted">Этот PDF не разрешает извлечение текста.</string>
     <string name="pdf_merge_protected_input">Этот защищённый PDF нельзя объединить без снятия защиты.</string>
+    <string name="pdf_merge_storage_insufficient">Недостаточно свободного места для безопасного объединения PDF. Освободите место или объедините меньше PDF-файлов.</string>
 </resources>
