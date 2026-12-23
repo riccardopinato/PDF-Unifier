@@ -4,4 +4,5 @@
     <string name="pdf_input_limit">Selecione no máximo 100 arquivos por operação.</string>
     <string name="pdf_extract_too_complex">O texto extraído é demasiado extenso ou complexo. Tente dividir o PDF em documentos mais pequenos.</string>
     <string name="pdf_extract_restricted">Este PDF não permite extrair texto.</string>
+    <string name="pdf_merge_protected_input">Este PDF protegido não pode ser combinado sem remover a proteção.</string>
 </resources>

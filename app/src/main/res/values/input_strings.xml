@@ -4,4 +4,5 @@
     <string name="pdf_input_limit">Select at most 100 files per operation.</string>
     <string name="pdf_extract_too_complex">The extracted text is too large or complex. Try splitting the PDF into smaller documents.</string>
     <string name="pdf_extract_restricted">This PDF does not permit text extraction.</string>
+    <string name="pdf_merge_protected_input">This protected PDF cannot be merged without removing its protection.</string>
 </resources>

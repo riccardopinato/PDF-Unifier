@@ -4,4 +4,5 @@
     <string name="pdf_input_limit">1回の操作で最大100個のファイルを選択してください。</string>
     <string name="pdf_extract_too_complex">抽出するテキストが大きすぎるか複雑すぎます。PDFを小さな文書に分割して再試行してください。</string>
     <string name="pdf_extract_restricted">このPDFはテキストの抽出を許可していません。</string>
+    <string name="pdf_merge_protected_input">この保護されたPDFは、保護を解除せずに結合できません。</string>
 </resources>

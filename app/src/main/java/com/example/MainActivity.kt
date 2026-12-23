@@ -92,7 +92,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
-import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -2312,42 +2311,59 @@ internal suspend fun getPdfPageCount(context: Context, uri: Uri): Int = withCont
 internal suspend fun mergeMultiplePdfs(
     context: Context,
     uris: List<Uri>,
-    compress: Boolean
+    compress: Boolean,
+    publish: (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
+    require(uris.size >= 2) { "Select at least two PDFs" }
+    require(uris.size <= 100) { context.getString(R.string.pdf_input_limit) }
+    val coroutine = kotlinx.coroutines.currentCoroutineContext()
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val outputFileName = "PDF_Unito_$timeStamp.pdf"
-    val tempFile = File(context.cacheDir, outputFileName)
-
-    val merger = PDFMergerUtility()
-    merger.destinationFileName = tempFile.absolutePath
-
-    val inputStreams = mutableListOf<InputStream>()
+    val tempFile = File.createTempFile("pdf_merge_", ".pdf", context.cacheDir)
+    val staged = mutableListOf<File>()
     try {
-        for (uri in uris) {
-            val inputStream = context.contentResolver.openInputStream(uri)
-                ?: throw Exception("Unable to open stream for URI: $uri")
-            inputStreams.add(inputStream)
-            merger.addSource(inputStream)
-        }
-
-        merger.mergeDocuments(null)
-
-        if (compress) {
-            val uncompressedTemp = File(context.cacheDir, "raw_$outputFileName")
-            try {
-                tempFile.copyTo(uncompressedTemp, overwrite = true)
-                compressPdfOffline(uncompressedTemp, tempFile)
-            } finally {
-                if (uncompressedTemp.exists()) uncompressedTemp.delete()
+        // Keep PDFBox's default legacy merge mode and AcroForm behavior. Local files
+        // avoid holding provider handles; temp-only scratch avoids unrestricted RAM.
+        val merger = object : PDFMergerUtility() {
+            override fun appendDocument(destination: PDDocument, source: PDDocument) {
+                coroutine.ensureActive()
+                // Legacy merge creates a fresh unencrypted output. Refuse even a
+                // protected source readable with an empty password rather than
+                // silently removing its encryption or permission restrictions.
+                if (source.isEncrypted || !source.currentAccessPermission.canAssembleDocument()) {
+                    throw java.io.IOException(context.getString(R.string.pdf_merge_protected_input))
+                }
+                super.appendDocument(destination, source)
+                coroutine.ensureActive()
             }
         }
-
-        Pair(publishPdf(context, tempFile, outputFileName), outputFileName)
-    } finally {
-        for (stream in inputStreams) {
-            try { stream.close() } catch (_: Exception) {}
+        merger.destinationFileName = tempFile.absolutePath
+        for (uri in uris) {
+            coroutine.ensureActive()
+            val snapshot = stagePdf(context, uri)
+            staged.add(snapshot)
+            merger.addSource(snapshot)
         }
-        if (tempFile.exists()) tempFile.delete()
+        coroutine.ensureActive()
+        val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()
+            .setTempDir(context.cacheDir)
+        merger.mergeDocuments(memory)
+        coroutine.ensureActive()
+        if (compress) {
+            val uncompressedTemp = File.createTempFile("pdf_merge_raw_", ".pdf", context.cacheDir)
+            try {
+                tempFile.copyTo(uncompressedTemp, overwrite = true)
+                coroutine.ensureActive()
+                compressPdfOffline(uncompressedTemp, tempFile)
+            } finally {
+                uncompressedTemp.delete()
+            }
+        }
+        coroutine.ensureActive()
+        Pair(publish(context, tempFile, outputFileName), outputFileName)
+    } finally {
+        staged.forEach { it.delete() }
+        tempFile.delete()
     }
 }
 
