@@ -94,6 +94,18 @@ class PdfMergeStagingTest {
     @Test fun exclusiveProviderCanMergeInOrderAndKeepFormFields() = runBlocking {
         val a = pdf("FIRST", fieldName = "firstField")
         val b = pdf("SECOND", rotation = 90, fieldName = "secondField")
+        // PDFBox's default stripper uses page-rotated coordinates and may split
+        // a word into lines when the page is rotated. Check each page using text
+        // direction coordinates instead, and verify that the input fixtures
+        // themselves satisfy the same exact-content assertion.
+        fun pageText(document: PDDocument, page: Int): String =
+            PDFTextStripper().apply {
+                sortByPosition = true
+                startPage = page
+                endPage = page
+            }.getText(document).trim()
+        PDDocument.load(a).use { assertEquals("Fixture first page", "FIRST", pageText(it, 1)) }
+        PDDocument.load(b).use { assertEquals("Fixture rotated second page", "SECOND", pageText(it, 1)) }
         val open = AtomicBoolean(false)
         val opens = AtomicInteger()
         val closes = AtomicInteger()
@@ -126,14 +138,14 @@ class PdfMergeStagingTest {
         var publications = 0
         val result = mergeMultiplePdfs(context, listOf(first, second), false) { _, file, name ->
             publications++
-            assertFalse(open.get())
-            assertTrue(name.endsWith(".pdf"))
+            assertFalse("Provider streams must close before publication", open.get())
+            assertTrue("Published file must be PDF", name.endsWith(".pdf"))
             PDDocument.load(file).use { document ->
                 assertEquals(2, document.numberOfPages)
                 assertEquals(0, document.getPage(0).rotation)
                 assertEquals(90, document.getPage(1).rotation)
-                val text = PDFTextStripper().getText(document)
-                assertTrue(text.indexOf("FIRST") >= 0 && text.indexOf("SECOND") > text.indexOf("FIRST"))
+                assertEquals("First source content must remain on page 1", "FIRST", pageText(document, 1))
+                assertEquals("Second source content must remain on rotated page 2", "SECOND", pageText(document, 2))
                 val form = requireNotNull(document.documentCatalog.acroForm)
                 assertEquals("FIRST", form.getField("firstField").valueAsString)
                 assertEquals("SECOND", form.getField("secondField").valueAsString)
