@@ -2,4 +2,8 @@
     <string name="pdf_input_unreadable">Não foi possível ler o documento selecionado.</string>
     <string name="pdf_input_empty">O documento selecionado está vazio.</string>
     <string name="pdf_input_limit">Selecione no máximo 100 arquivos por operação.</string>
+    <string name="pdf_extract_too_complex">O texto extraído é demasiado extenso ou complexo. Tente dividir o PDF em documentos mais pequenos.</string>
+    <string name="pdf_extract_restricted">Este PDF não permite extrair texto.</string>
+    <string name="pdf_merge_protected_input">Este PDF protegido não pode ser combinado sem remover a proteção.</string>
+    <string name="pdf_merge_storage_insufficient">Não há espaço de armazenamento suficiente para combinar os PDF com segurança. Libere espaço ou combine menos arquivos PDF.</string>
 </resources>

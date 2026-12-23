@@ -94,10 +94,12 @@ class PdfViewModelTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
             val model = PdfViewModel(ApplicationProvider.getApplicationContext<Context>(), FakeEngine(), FakeHistory())
+            model.extractedTextResult.value = "old sensitive text"
             model.extractText("content://test/broken")
             advanceUntilIdle()
             assertNotNull(model.errorMessage.value)
             assertFalse(model.showExtractedTextSheet.value)
+            assertNull(model.extractedTextResult.value)
             assertFalse(model.isProcessing.value)
         } finally { Dispatchers.resetMain() }
     }
