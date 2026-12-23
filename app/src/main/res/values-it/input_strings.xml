@@ -4,4 +4,6 @@
     <string name="pdf_input_limit">Seleziona al massimo 100 file per operazione.</string>
     <string name="pdf_extract_too_complex">Il testo da estrarre è troppo esteso o complesso. Prova a dividere il PDF in documenti più piccoli.</string>
     <string name="pdf_extract_restricted">Questo PDF non consente l\'estrazione del testo.</string>
+    <string name="pdf_merge_protected_input">Questo PDF protetto non può essere unito senza rimuovere la protezione.</string>
+    <string name="pdf_merge_storage_insufficient">Spazio di lavoro insufficiente per unire i PDF in sicurezza. Libera spazio o unisci meno PDF.</string>
 </resources>

@@ -4,4 +4,6 @@
     <string name="pdf_input_limit">اختر 100 ملف كحد أقصى لكل عملية.</string>
     <string name="pdf_extract_too_complex">النص المستخرج كبير جدًا أو معقد للغاية. جرّب تقسيم ملف PDF إلى مستندات أصغر.</string>
     <string name="pdf_extract_restricted">لا يسمح ملف PDF هذا باستخراج النص.</string>
+    <string name="pdf_merge_protected_input">لا يمكن دمج ملف PDF المحمي هذا دون إزالة حمايته.</string>
+    <string name="pdf_merge_storage_insufficient">لا توجد مساحة تخزين كافية لدمج ملفات PDF بأمان. حرّر مساحة أو ادمج عددًا أقل من الملفات.</string>
 </resources>
