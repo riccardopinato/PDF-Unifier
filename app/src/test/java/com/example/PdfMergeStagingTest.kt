@@ -91,6 +91,15 @@ class PdfMergeStagingTest {
     private fun mergeTemps(): Set<String> = context.cacheDir.listFiles().orEmpty()
         .map { it.name }.filter { it.startsWith("pdf_stage_") || it.startsWith("pdf_merge_") || it.startsWith("PDFBox") }.toSet()
 
+    @Test fun boundedExtractionPreservesWholeWordsOnRotatedPages() {
+        PDDocument.load(pdf("FIRST", fieldName = "firstField")).use {
+            assertEquals("FIRST", extractBoundedPdfText(it) {})
+        }
+        PDDocument.load(pdf("SECOND", rotation = 90, fieldName = "secondField")).use {
+            assertEquals("SECOND", extractBoundedPdfText(it) {})
+        }
+    }
+
     @Test fun exclusiveProviderCanMergeInOrderAndKeepFormFields() = runBlocking {
         val a = pdf("FIRST", fieldName = "firstField")
         val b = pdf("SECOND", rotation = 90, fieldName = "secondField")
