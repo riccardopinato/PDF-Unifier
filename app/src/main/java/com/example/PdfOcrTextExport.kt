@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -74,7 +76,15 @@ internal suspend fun writeOcrTextDocument(context: Context, destination: Uri, by
     withContext(Dispatchers.IO) {
         require(destination.scheme == "content" && !destination.authority.isNullOrBlank())
         require(bytes.isNotEmpty() && bytes.size <= 200_000)
-        val output = context.contentResolver.openOutputStream(destination, "wt")
+        val resolver = context.contentResolver
+        // Like SaveCopy, refuse occupied or unreadable CreateDocument destinations.
+        // This is a conservative preflight, not an atomic provider reservation.
+        (resolver.openInputStream(destination)
+            ?: throw IOException("Unable to read text destination")).use { current ->
+            if (current.read() != -1) throw IOException("Text destination is not empty")
+        }
+        currentCoroutineContext().ensureActive()
+        val output = resolver.openOutputStream(destination, "wt")
             ?: throw IOException("Unable to open text destination")
         output.use { it.write(bytes); it.flush() }
         // Do not delete external documents on failure: provider behavior can vary.

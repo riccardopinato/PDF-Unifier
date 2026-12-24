@@ -70,6 +70,8 @@ internal fun extractBoundedPdfText(document: PDDocument, checkActive: () -> Unit
             super.processTextPosition(text)
         }
     }
+    // Use text direction coordinates, like reader search, for rotated pages.
+    stripper.sortByPosition = true
     stripper.writeText(document, writer)
     return writer.result()
 }

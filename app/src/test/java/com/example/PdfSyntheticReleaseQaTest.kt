@@ -21,6 +21,7 @@ import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -36,6 +37,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.shadows.ShadowContentResolver
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -356,6 +358,144 @@ class PdfSyntheticReleaseQaTest {
         try { savePdfCopy(context, source, destination, "Copy.pdf"); fail("Unknown contents must fail") }
         catch (_: SecurityException) { }
         assertEquals(0, outputOpens)
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun ocrTextRefusesOccupiedDestinationIncludingPdfAlias() = runBlocking {
+        val replacement = ocrTextUtf8("Synthetic recognized text")
+        val originals = listOf(
+            source to pdf(withText = true),
+            knownDocument to "Existing user text".toByteArray(Charsets.UTF_8)
+        )
+        for ((target, original) in originals) {
+            fixtureAt(target, original)
+            var outputOpens = 0
+            resolver.registerOutputStreamSupplier(target) {
+                outputOpens++
+                ByteArrayOutputStream()
+            }
+            PdfCleanupTrackingShadow.deleted.clear()
+            try {
+                writeOcrTextDocument(context, target, replacement)
+                fail("An occupied provider destination must not be truncated")
+            } catch (_: IOException) { }
+            assertEquals(0, outputOpens)
+            assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+            context.contentResolver.openInputStream(target)!!.use {
+                assertArrayEquals(original, it.readBytes())
+            }
+        }
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun ocrTextRefusesUnreadableDestinationBeforeWriting() = runBlocking {
+        resolver.registerInputStreamSupplier(destination) {
+            throw SecurityException("synthetic read denial")
+        }
+        var outputOpens = 0
+        resolver.registerOutputStreamSupplier(destination) {
+            outputOpens++
+            ByteArrayOutputStream()
+        }
+        PdfCleanupTrackingShadow.deleted.clear()
+        try {
+            writeOcrTextDocument(context, destination, ocrTextUtf8("Synthetic text"))
+            fail("Unknown contents must fail closed")
+        } catch (_: SecurityException) { }
+        assertEquals(0, outputOpens)
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun ocrTextWritesExactUtf8ToEmptyDestination() = runBlocking {
+        val bytes = ocrTextUtf8("Città, qualità\nSeconda riga: € 123")
+        fixtureAt(destination, byteArrayOf())
+        val output = ByteArrayOutputStream()
+        var outputOpens = 0
+        resolver.registerOutputStreamSupplier(destination) {
+            outputOpens++
+            output
+        }
+        PdfCleanupTrackingShadow.deleted.clear()
+        writeOcrTextDocument(context, destination, bytes)
+        assertEquals(1, outputOpens)
+        assertArrayEquals(bytes, output.toByteArray())
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun ocrTextCancellationDuringDestinationCheckDoesNotOpenOutput() = runBlocking {
+        val detached = Job()
+        resolver.registerInputStreamSupplier(destination) {
+            object : InputStream() {
+                override fun read(): Int {
+                    detached.cancel()
+                    return -1
+                }
+            }
+        }
+        var outputOpens = 0
+        resolver.registerOutputStreamSupplier(destination) {
+            outputOpens++
+            ByteArrayOutputStream()
+        }
+        PdfCleanupTrackingShadow.deleted.clear()
+        try {
+            withContext(detached) {
+                writeOcrTextDocument(context, destination, ocrTextUtf8("Synthetic text"))
+            }
+            fail("Cancellation must be observed before opening output")
+        } catch (_: CancellationException) {
+            assertEquals(0, outputOpens)
+            assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+        } finally { detached.cancel() }
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun cancelledOcrChooserDiscardsOnlyItsPrivateSnapshot() = runBlocking {
+        val controller = PdfOcrExportController(context, CoroutineScope(coroutineContext))
+        val token = controller.prepare("Synthetic text")
+        val snapshot = File(context.cacheDir, "ocr_text_exports/$token")
+        val original = pdf(withText = true)
+        fixtureAt(knownDocument, original)
+        var outputOpens = 0
+        resolver.registerOutputStreamSupplier(knownDocument) {
+            outputOpens++
+            ByteArrayOutputStream()
+        }
+        PdfCleanupTrackingShadow.deleted.clear()
+        assertTrue(snapshot.isFile)
+        controller.finish(token, null)
+        coroutineContext[Job]!!.children.toList().forEach { it.join() }
+        assertFalse(controller.busy)
+        assertNull(controller.notice)
+        assertFalse(snapshot.exists())
+        assertEquals(0, outputOpens)
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+        context.contentResolver.openInputStream(knownDocument)!!.use {
+            assertArrayEquals(original, it.readBytes())
+        }
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun ocrTextWriteFailureDoesNotDeleteExternalDocument() = runBlocking {
+        fixtureAt(destination, byteArrayOf())
+        var written = 0
+        resolver.registerOutputStreamSupplier(destination) {
+            object : OutputStream() {
+                override fun write(value: Int) {
+                    if (written == 1) throw IOException("synthetic partial write")
+                    written++
+                }
+            }
+        }
+        PdfCleanupTrackingShadow.deleted.clear()
+        try {
+            writeOcrTextDocument(context, destination, ocrTextUtf8("Synthetic text"))
+            fail("A partial provider write must not report success")
+        } catch (_: IOException) { }
+        assertEquals(1, written)
         assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
     }
 
