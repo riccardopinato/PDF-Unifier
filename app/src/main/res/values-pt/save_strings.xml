@@ -2,4 +2,6 @@
     <string name="pdf_save_as">Salvar uma cópia como…</string>
     <string name="pdf_save_success">Cópia salva no destino selecionado. O documento original foi mantido.</string>
     <string name="pdf_save_failed">Não foi possível concluir a cópia. O documento original continua disponível. Se o provedor recusou a limpeza, remova o arquivo incompleto no destino.</string>
+    <string name="pdf_save_mismatch">A cópia guardada não corresponde aos bytes de origem. O ficheiro de destino foi mantido; verifique-o antes de tentar novamente.</string>
+    <string name="pdf_save_unverified">Não foi possível verificar a cópia de destino. Foi mantida e não registada como exportação bem-sucedida.</string>
 </resources>

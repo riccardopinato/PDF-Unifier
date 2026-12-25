@@ -13,6 +13,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.security.DigestInputStream
+import java.security.MessageDigest
 
 internal fun pdfCopyName(name: String): String {
     val clean = name.replace(Regex("[\\\\/\\p{Cntrl}]"), "_").trim().take(100)
@@ -48,6 +50,8 @@ internal suspend fun savePreparedPdfCopy(
     }
 }
 
+internal class PdfCopyVerificationUnavailable(cause: Exception) : IOException(cause)
+
 private suspend fun writeNewPdfCopy(
     context: Context, destination: Uri, name: String, stage: suspend () -> File,
 ): String {
@@ -60,7 +64,8 @@ private suspend fun writeNewPdfCopy(
         val source = stage()
         val expectedBytes = source.length()
         if (expectedBytes <= 0) throw IOException(context.getString(R.string.pdf_save_failed))
-        val written = source.inputStream().use { input ->
+        val digest = MessageDigest.getInstance("SHA-256")
+        val written = DigestInputStream(source.inputStream(), digest).use { input ->
             (resolver.openInputStream(destination)
                 ?: throw IOException(context.getString(R.string.pdf_save_failed))).use { current ->
                 if (current.read() != -1) throw IOException(context.getString(R.string.pdf_save_failed))
@@ -73,7 +78,19 @@ private suspend fun writeNewPdfCopy(
             output.use { copyPdfBytes(input, it) }
         }
         if (written != expectedBytes) throw IOException(context.getString(R.string.pdf_save_failed))
+        // A provider can accept a stream without actually storing those bytes.
+        // Do not remove a closed destination on a verification failure: provider
+        // races or delayed visibility make cleanup ownership uncertain.
         writeComplete = true
+        val copyContext = currentCoroutineContext()
+        try {
+            (resolver.openInputStream(destination)
+                ?: throw IOException(context.getString(R.string.pdf_save_failed))).use { actual ->
+                PdfCopyIntegrity.verify(actual, expectedBytes, digest.digest()) { copyContext.ensureActive() }
+            }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (mismatch: PdfCopyIntegrity.Mismatch) { throw mismatch }
+        catch (failure: Exception) { throw PdfCopyVerificationUnavailable(failure) }
         try {
             resolver.takePersistableUriPermission(destination,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)

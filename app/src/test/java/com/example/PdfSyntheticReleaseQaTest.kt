@@ -183,8 +183,8 @@ class PdfSyntheticReleaseQaTest {
             assertEquals(bytes.size.toLong(), prepared.preview.report.afterBytes)
             assertArrayEquals(bytes, checkNotNull(prepared.file).readBytes())
             fixtureAt(source, "source changed after preview".toByteArray())
-            fixtureAt(destination, byteArrayOf())
             val output = ByteArrayOutputStream()
+            resolver.registerInputStreamSupplier(destination) { ByteArrayInputStream(output.toByteArray()) }
             resolver.registerOutputStream(destination, output)
             savePreparedPdfCopy(context, prepared, destination, "Ready.pdf")
             assertArrayEquals(bytes, output.toByteArray())
@@ -346,8 +346,8 @@ class PdfSyntheticReleaseQaTest {
     @Test fun successfulSaveCopiesTheEntireSyntheticDocument() = runBlocking {
         val bytes = pdf(withText = true)
         fixtureAt(source, bytes)
-        fixtureAt(destination, byteArrayOf())
         val output = ByteArrayOutputStream()
+        resolver.registerInputStreamSupplier(destination) { ByteArrayInputStream(output.toByteArray()) }
         resolver.registerOutputStream(destination, output)
         val provider = DeleteRecorder()
         ShadowContentResolver.registerProviderInternal("pdfqa.fixture", provider)
@@ -355,6 +355,47 @@ class PdfSyntheticReleaseQaTest {
         assertArrayEquals(bytes, output.toByteArray())
         assertTrue(provider.deleted.isEmpty())
         assertFalse(context.cacheDir.listFiles().orEmpty().any { it.name.startsWith("pdf_stage_") })
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun silentProviderTailLossIsNotSuccessAndDoesNotDeleteClosedDestination() = runBlocking {
+        val bytes = pdf(withText = true)
+        fixtureAt(source, bytes)
+        val output = ByteArrayOutputStream()
+        resolver.registerInputStreamSupplier(destination) { ByteArrayInputStream(output.toByteArray()) }
+        resolver.registerOutputStream(destination, object : OutputStream() {
+            override fun write(b: Int) { if (output.size() < bytes.size / 2) output.write(b) }
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                output.write(b, off, minOf(len, (bytes.size / 2 - output.size()).coerceAtLeast(0)))
+            }
+        })
+        PdfCleanupTrackingShadow.deleted.clear()
+        try {
+            savePdfCopy(context, source, destination, "Copy.pdf")
+            fail("Silently truncated document must not be reported as saved")
+        } catch (_: PdfCopyIntegrity.Mismatch) { }
+        assertEquals(bytes.size / 2, output.size())
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+        context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+    }
+
+    @Config(shadows = [PdfCleanupTrackingShadow::class])
+    @Test fun destinationReadbackDeniedDoesNotDeleteClosedCopyOrReportSuccess() = runBlocking {
+        val bytes = pdf()
+        fixtureAt(source, bytes)
+        val output = ByteArrayOutputStream()
+        resolver.registerInputStreamSupplier(destination) {
+            if (output.size() != 0) throw SecurityException("synthetic readback denial")
+            ByteArrayInputStream(byteArrayOf())
+        }
+        resolver.registerOutputStream(destination, output)
+        PdfCleanupTrackingShadow.deleted.clear()
+        try {
+            savePdfCopy(context, source, destination, "Copy.pdf")
+            fail("A copy that cannot be verified must not be reported as saved")
+        } catch (_: PdfCopyVerificationUnavailable) { }
+        assertArrayEquals(bytes, output.toByteArray())
+        assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
     }
 
     @Config(shadows = [PdfCleanupTrackingShadow::class])
@@ -617,8 +658,8 @@ class PdfSyntheticReleaseQaTest {
     @Test fun metadataCancellationAfterCompleteCopyDoesNotDeleteOutput() = runBlocking {
         val bytes = pdf()
         fixtureAt(source, bytes)
-        fixtureAt(destination, byteArrayOf())
         val output = ByteArrayOutputStream()
+        resolver.registerInputStreamSupplier(destination) { ByteArrayInputStream(output.toByteArray()) }
         resolver.registerOutputStream(destination, output)
         ShadowContentResolver.registerProviderInternal("pdfqa.fixture", DeleteRecorder(cancelMetadata = true))
         PdfCleanupTrackingShadow.deleted.clear()
