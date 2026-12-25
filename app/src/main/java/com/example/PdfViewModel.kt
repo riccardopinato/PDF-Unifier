@@ -200,8 +200,8 @@ internal class PdfViewModel(
                 recordResult(destination, actualName, "EXPORT")
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                errorMessage.value = app.getString(R.string.pdf_save_failed)
+            } catch (failure: Exception) {
+                errorMessage.value = describeSaveError(failure)
             } finally {
                 isProcessing.value = false
             }
@@ -245,7 +245,7 @@ internal class PdfViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                errorMessage.value = app.getString(R.string.pdf_save_failed)
+                errorMessage.value = describeSaveError(failure)
             } finally {
                 isProcessing.value = false
             }
@@ -305,6 +305,12 @@ internal class PdfViewModel(
             }
         }
     }
+
+    private fun describeSaveError(failure: Exception): String = app.getString(when (failure) {
+        is PdfCopyIntegrity.Mismatch -> R.string.pdf_save_mismatch
+        is PdfCopyVerificationUnavailable -> R.string.pdf_save_unverified
+        else -> R.string.pdf_save_failed
+    })
 
     private fun describeError(failure: Exception): String = when (failure) {
         is PdfTextExtractionLimit -> app.getString(R.string.pdf_extract_too_complex)

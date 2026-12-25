@@ -2,4 +2,6 @@
     <string name="pdf_save_as">حفظ نسخة باسم…</string>
     <string name="pdf_save_success">تم حفظ النسخة في الوجهة المحددة. تم الاحتفاظ بالمستند المصدر.</string>
     <string name="pdf_save_failed">تعذر إكمال حفظ النسخة. لا يزال المستند المصدر متاحاً. إذا رفض المزوّد التنظيف، احذف ملف الوجهة غير المكتمل.</string>
+    <string name="pdf_save_mismatch">النسخة المحفوظة لا تطابق بيانات المصدر. تم الاحتفاظ بملف الوجهة؛ راجعه قبل إعادة المحاولة.</string>
+    <string name="pdf_save_unverified">تعذّر التحقق من نسخة الوجهة. تم الاحتفاظ بها ولم تُسجّل كتصدير ناجح.</string>
 </resources>
