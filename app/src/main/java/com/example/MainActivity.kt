@@ -15,6 +15,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.LayoutInflater
 import android.widget.Toast
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -57,11 +58,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.ui.theme.MyApplicationTheme
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -70,6 +73,9 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -110,9 +116,91 @@ data class SelectedPdfItem(
     val sizeString: String
 )
 
+// GMA is process-wide. The current Activity still needs a successful consent
+// session before it can request an ad, even when the SDK is already initialized.
+private object PdfMobileAdsInitialization {
+    val ready = MutableStateFlow(false)
+    private var requested = false
+
+    // Called on the main thread only. No Activity is retained.
+    fun start(context: Context): Boolean {
+        if (requested) return true
+        requested = true
+        return try {
+            MobileAds.initialize(context.applicationContext) { ready.value = true }
+            true
+        } catch (_: RuntimeException) {
+            requested = false
+            false
+        }
+    }
+}
+
+// UMP and GMA are process-wide even when Android creates multiple MainActivity
+// instances. Invalidate the previous owner's resources synchronously, then
+// serialize UMP calls so an older asynchronous refresh cannot race the new one.
+private object PdfAdConsentCoordinator {
+    val gate = PdfAdConsentGate()
+    val ownership = MutableStateFlow(0L)
+    private var invalidateOwner: (() -> Unit)? = null
+    private data class Pending(
+        val owner: Any,
+        val token: Long,
+        val operation: (Long) -> Unit,
+    )
+    private var pending: Pending? = null
+
+    fun begin(owner: Any, onInvalidate: () -> Unit, operation: (Long) -> Unit): Long {
+        val previous = invalidateOwner
+        val token = gate.begin(owner)
+        invalidateOwner = onInvalidate
+        previous?.invoke()
+        ownership.value = token
+        pending = Pending(owner, token, operation)
+        startPending()
+        return token
+    }
+
+    private fun startPending() {
+        val next = pending ?: return
+        if (!gate.tryStart(next.owner, next.token)) return
+        pending = null
+        next.operation(next.token)
+    }
+
+    fun finish(token: Long) {
+        if (gate.finishOperation(token)) startPending()
+    }
+
+    fun close(owner: Any) {
+        if (!gate.close(owner)) return
+        pending = null
+        val previous = invalidateOwner
+        invalidateOwner = null
+        previous?.invoke()
+        ownership.value = gate.generation()
+    }
+}
+
 class MainActivity : ComponentActivity() {
 
     private var interstitialAd: InterstitialAd? = null
+    private var interstitialLoading = false
+    private val adOwner = Any()
+    private val adSession = PdfAdConsentGate.RequestSession()
+    private val adGate get() = PdfAdConsentCoordinator.gate
+    private val consentInformation by lazy {
+        UserMessagingPlatform.getConsentInformation(applicationContext)
+    }
+    private var adsEnabled by mutableStateOf(false)
+    private var adPrivacyBusy by mutableStateOf(false)
+    private var adPrivacyRequired by mutableStateOf(false)
+    private var adPrivacyRetry by mutableStateOf(false)
+    private var freshConsentUpdate = false
+    private var resumeRefreshRequired = false
+    private var adBannerGeneration by mutableStateOf(0L)
+    private var bannerContainer: FrameLayout? = null
+    private var bannerAd: AdView? = null
     private var keepSplashOnScreen = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,8 +219,12 @@ class MainActivity : ComponentActivity() {
             PDFBoxResourceLoader.init(applicationContext)
         } catch (_: Exception) {}
 
-        MobileAds.initialize(this) {}
-        loadInterstitialAd()
+        lifecycleScope.launch {
+            PdfMobileAdsInitialization.ready.collect { reconcileAdState() }
+        }
+        lifecycleScope.launch {
+            PdfAdConsentCoordinator.ownership.collect { reconcileAdState() }
+        }
 
         setContent {
             MyApplicationTheme {
@@ -140,12 +232,23 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color(0xFF121212),
                     bottomBar = {
-                        AdBannerFooter()
+                        if (adsEnabled) {
+                            val bannerGeneration = adBannerGeneration
+                            key(bannerGeneration) {
+                                AdBannerFooter(
+                                    mount = { container -> mountBanner(container, bannerGeneration) },
+                                    release = ::releaseBanner,
+                                )
+                            }
+                        }
                     }
                 ) { innerPadding ->
                     PdfUnifierScreen(
                         modifier = Modifier.padding(innerPadding),
                         onShowInterstitial = { showInterstitialAd() },
+                        onAdPrivacyOptions =
+                            if (adPrivacyRequired || adPrivacyRetry) ::openAdPrivacyOptions else null,
+                        adPrivacyBusy = adPrivacyBusy,
                         onShowPasswordDialog = { callback ->
                             showPasswordDialog(callback)
                         }
@@ -155,30 +258,271 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadInterstitialAd() {
-        val adRequest = AdRequest.Builder().build()
-        InterstitialAd.load(
-            this,
-            "ca-app-pub-3940256099942544/1033173712",
-            adRequest,
-            object : InterstitialAdLoadCallback() {
-                override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitialAd = ad
-                }
+    private fun discardAds() {
+        adSession.invalidate()
+        adBannerGeneration = adSession.generation()
+        adsEnabled = false
+        interstitialAd = null
+        interstitialLoading = false
+        bannerContainer?.let(::releaseBanner)
+    }
 
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    interstitialAd = null
-                }
+    private fun failAdSession() {
+        adSession.fail()
+        adPrivacyRetry = true
+        discardAds()
+    }
+
+    private fun invalidateAdResources() {
+        discardAds()
+        if (!adGate.isOwner(adOwner)) {
+            freshConsentUpdate = false
+            adPrivacyBusy = false
+            adPrivacyRetry = true
+        }
+    }
+
+    private fun beginAdConsent(operation: (Long) -> Unit) {
+        adSession.retry()
+        adPrivacyBusy = true
+        invalidateAdResources()
+        adPrivacyBusy = true
+        PdfAdConsentCoordinator.begin(adOwner, ::invalidateAdResources) {
+            activeToken ->
+            if (isDestroyed || isFinishing || !adGate.isPending(adOwner, activeToken)) {
+                PdfAdConsentCoordinator.finish(activeToken)
+            } else if (!adSession.isForeground()) {
+                deferConsentRefresh(activeToken)
+            } else {
+                // Starting can be deferred while the former Activity's UMP
+                // request/form is pending. Do not retain or execute stale work.
+                adPrivacyBusy = true
+                operation(activeToken)
             }
-        )
+        }
+    }
+
+    // A refresh/queued operation that reaches its presentation point while
+    // backgrounded must close its lane without granting permission or showing
+    // UI. Retry only when this Activity returns to the foreground.
+    private fun deferConsentRefresh(token: Long) {
+        resumeRefreshRequired = true
+        freshConsentUpdate = false
+        finishAdConsent(token, false)
+    }
+
+    private fun refreshAdConsent() {
+        if (isDestroyed || isFinishing || adPrivacyBusy || !adSession.isForeground()) return
+        resumeRefreshRequired = false
+        freshConsentUpdate = false
+        beginAdConsent { token ->
+            try {
+                consentInformation.requestConsentInfoUpdate(
+                    this,
+                    ConsentRequestParameters.Builder().build(),
+                    {
+                        if (adGate.isPending(adOwner, token) && !isDestroyed && !isFinishing) {
+                            if (!adSession.isForeground()) {
+                                deferConsentRefresh(token)
+                            } else {
+                                freshConsentUpdate = true
+                                try {
+                                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) { error ->
+                                        finishAdConsent(token, error == null)
+                                    }
+                                } catch (_: RuntimeException) {
+                                    finishAdConsent(token, false)
+                                }
+                            }
+                        } else {
+                            // Even stale callbacks release only their own SDK lane.
+                            PdfAdConsentCoordinator.finish(token)
+                        }
+                    },
+                    { finishAdConsent(token, false) },
+                )
+            } catch (_: RuntimeException) {
+                finishAdConsent(token, false)
+            }
+        }
+    }
+
+    private fun openAdPrivacyOptions() {
+        if (isDestroyed || isFinishing || adPrivacyBusy || !adSession.isForeground()) return
+        if (!adGate.isOwner(adOwner) || !adPrivacyRequired || !freshConsentUpdate) {
+            refreshAdConsent()
+            return
+        }
+        beginAdConsent { token ->
+            try {
+                UserMessagingPlatform.showPrivacyOptionsForm(this) { error ->
+                    finishAdConsent(token, error == null)
+                }
+            } catch (_: RuntimeException) {
+                finishAdConsent(token, false)
+            }
+        }
+    }
+
+    private fun liveSdkAllowsAds(): Boolean = try {
+        consentInformation.canRequestAds()
+    } catch (_: RuntimeException) {
+        false
+    }
+
+    private fun finishAdConsent(token: Long, successful: Boolean) {
+        // UMP callbacks are delivered on the UI thread; also guard late callbacks.
+        try {
+            if (isDestroyed || isFinishing || !adGate.isPending(adOwner, token)) return
+            val sdkAllowsAds = try {
+                val requirement = consentInformation.privacyOptionsRequirementStatus
+                adPrivacyRequired =
+                    requirement == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                successful && freshConsentUpdate && liveSdkAllowsAds()
+            } catch (_: RuntimeException) {
+                false
+            }
+            if (!adGate.complete(adOwner, token, successful, sdkAllowsAds)) return
+            adPrivacyBusy = false
+            adPrivacyRetry = !successful || !sdkAllowsAds || adSession.hasFailed()
+            // The consent form may itself pause this Activity. Record its
+            // successful result, but never start GMA from a background callback.
+            reconcileAdState()
+        } finally {
+            PdfAdConsentCoordinator.finish(token)
+        }
+    }
+
+    private fun mayRequestAds() =
+        !isDestroyed && !isFinishing && adSession.mayRequest() &&
+            adGate.mayRequestAds(adOwner, PdfMobileAdsInitialization.ready.value, true) &&
+            liveSdkAllowsAds()
+
+    private fun reconcileAdState() {
+        if (!isDestroyed && !isFinishing && adSession.mayRequest() &&
+            adGate.mayInitialize(adOwner, liveSdkAllowsAds()) &&
+            !PdfMobileAdsInitialization.start(applicationContext)
+        ) {
+            failAdSession()
+        }
+        val permitted = mayRequestAds()
+        val becameEnabled = permitted && !adsEnabled
+        adsEnabled = permitted
+        if (!permitted) {
+            discardAds()
+            if (adGate.mayInitialize(adOwner, true) && !liveSdkAllowsAds()) {
+                adPrivacyRetry = true
+            }
+        } else if (becameEnabled) {
+            loadInterstitialAd()
+        }
+    }
+
+    private fun mountBanner(container: FrameLayout, generation: Long) {
+        if (!adSession.isCurrent(generation) || !mayRequestAds()) return
+        bannerContainer?.let(::releaseBanner)
+        if (!mayRequestAds()) return
+        try {
+            val view = AdView(this)
+            bannerContainer = container
+            bannerAd = view
+            view.setAdSize(AdSize.BANNER)
+            view.adUnitId = "ca-app-pub-3940256099942544/6300978111"
+            container.addView(view)
+            view.loadAd(AdRequest.Builder().build())
+        } catch (_: RuntimeException) {
+            failAdSession()
+        }
+    }
+
+    private fun releaseBanner(container: FrameLayout) {
+        if (container !== bannerContainer) return
+        val view = bannerAd
+        bannerContainer = null
+        bannerAd = null
+        container.removeAllViews()
+        // Pause as well as destroy so a failed SDK cleanup does not lead to
+        // another application request. SDK failures cannot crash PDF work.
+        try {
+            view?.pause()
+        } catch (_: RuntimeException) {
+            failAdSession()
+        }
+        try {
+            view?.destroy()
+        } catch (_: RuntimeException) {
+            failAdSession()
+        }
+    }
+
+    override fun onPause() {
+        adSession.pause()
+        discardAds()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        adSession.resume()
+        // Returning to an older Activity must obtain a fresh owner generation.
+        if (!adGate.isOwner(adOwner) || resumeRefreshRequired) refreshAdConsent()
+        reconcileAdState()
+    }
+
+    override fun onDestroy() {
+        adSession.pause()
+        PdfAdConsentCoordinator.close(adOwner)
+        invalidateAdResources()
+        super.onDestroy()
+    }
+
+    private fun loadInterstitialAd() {
+        if (!mayRequestAds() || interstitialLoading || interstitialAd != null) return
+        interstitialLoading = true
+        val token = adGate.generation()
+        val generation = adSession.generation()
+        try {
+            val adRequest = AdRequest.Builder().build()
+            InterstitialAd.load(
+                this,
+                "ca-app-pub-3940256099942544/1033173712",
+                adRequest,
+                object : InterstitialAdLoadCallback() {
+                    override fun onAdLoaded(ad: InterstitialAd) {
+                        if (token != adGate.generation() ||
+                            !adSession.isCurrent(generation) || !mayRequestAds()
+                        ) return
+                        interstitialLoading = false
+                        interstitialAd = ad
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        if (token != adGate.generation() ||
+                            !adSession.isCurrent(generation) || !mayRequestAds()
+                        ) return
+                        interstitialLoading = false
+                        interstitialAd = null
+                    }
+                }
+            )
+        } catch (_: RuntimeException) {
+            failAdSession()
+        }
     }
 
     private fun showInterstitialAd() {
-        interstitialAd?.let { ad ->
-            ad.show(this)
-            interstitialAd = null
-            loadInterstitialAd()
-        } ?: run {
+        if (!mayRequestAds()) return
+        val ad = interstitialAd
+        interstitialAd = null
+        if (ad != null) {
+            try {
+                ad.show(this)
+            } catch (_: RuntimeException) {
+                failAdSession()
+            }
+            // Do not request a replacement while full-screen display begins;
+            // onResume or the next explicit action can request it.
+        } else {
             loadInterstitialAd()
         }
     }
@@ -215,7 +559,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun AdBannerFooter() {
+private fun AdBannerFooter(
+    mount: (FrameLayout) -> Unit,
+    release: (FrameLayout) -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -228,13 +575,9 @@ fun AdBannerFooter() {
                 .fillMaxWidth()
                 .height(50.dp)
                 .testTag("adView"),
-            factory = { context ->
-                AdView(context).apply {
-                    setAdSize(AdSize.BANNER)
-                    adUnitId = "ca-app-pub-3940256099942544/6300978111"
-                    loadAd(AdRequest.Builder().build())
-                }
-            }
+            factory = { context -> FrameLayout(context).also(mount) },
+            onReset = null,
+            onRelease = release,
         )
     }
 }
@@ -244,7 +587,9 @@ fun AdBannerFooter() {
 fun PdfUnifierScreen(
     modifier: Modifier = Modifier,
     onShowInterstitial: () -> Unit,
-    onShowPasswordDialog: ((String) -> Unit) -> Unit
+    onShowPasswordDialog: ((String) -> Unit) -> Unit,
+    onAdPrivacyOptions: (() -> Unit)? = null,
+    adPrivacyBusy: Boolean = false,
 ) {
     val context = LocalContext.current
     val model: PdfViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
@@ -352,6 +697,11 @@ fun PdfUnifierScreen(
                         fontSize = 13.sp,
                         lineHeight = 18.sp
                     )
+                    onAdPrivacyOptions?.let { open ->
+                        TextButton(onClick = open, enabled = !adPrivacyBusy) {
+                            Text(stringResource(R.string.ad_privacy_options))
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -730,10 +1080,8 @@ fun PdfUnifierScreen(
         }
     }
 
-    val fromPage = splitFromPageText.toIntOrNull() ?: 1
-    val toPage = splitToPageText.toIntOrNull() ?: 1
     val isSplitRangeValid = if (currentMode == AppMode.SPLIT_PDF) {
-        fromPage in 1..toPage && (splitTotalPages == 0 || toPage <= splitTotalPages)
+        isPdfSplitRangeValid(splitTotalPages, splitFromPageText, splitToPageText)
     } else true
 
     val isReady = when (currentMode) {
@@ -1528,6 +1876,7 @@ fun SplitOptionsCard(
             ) {
                 OutlinedTextField(
                     value = splitFromPageText,
+                    enabled = splitTotalPages > 0,
                     onValueChange = onFromChanged,
                     label = { Text(stringResource(R.string.split_from_label), color = Color(0xFFB0BEC5), fontSize = 12.sp) },
                     singleLine = true,
@@ -1548,6 +1897,7 @@ fun SplitOptionsCard(
 
                 OutlinedTextField(
                     value = splitToPageText,
+                    enabled = splitTotalPages > 0,
                     onValueChange = onToChanged,
                     label = { Text(stringResource(R.string.split_to_label), color = Color(0xFFB0BEC5), fontSize = 12.sp) },
                     singleLine = true,
@@ -2433,41 +2783,59 @@ internal suspend fun splitPdf(
     uri: Uri,
     fromPage: Int,
     toPage: Int,
-    compress: Boolean
+    compress: Boolean,
+    publish: (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
+    val coroutine = kotlinx.coroutines.currentCoroutineContext()
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val outputFileName = "PDF_Estratto_p${fromPage}_p${toPage}_$timeStamp.pdf"
-    val tempFile = File.createTempFile("split_", ".pdf", context.cacheDir)
+    // Read one bounded private snapshot; do not hold a provider stream during PDFBox work.
+    val staged = stagePdf(context, uri)
     try {
-        (context.contentResolver.openInputStream(uri)
-            ?: throw java.io.IOException("Unable to open PDF stream")).use { input ->
-            PDDocument.load(input).use { source ->
+        coroutine.ensureActive()
+        val tempFile = File.createTempFile("split_", ".pdf", context.cacheDir)
+        try {
+            fun scratchMemory() = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()
+                .setTempDir(context.cacheDir)
+            PDDocument.load(staged, scratchMemory()).use { source ->
+                // Like merge, split produces a NEW unencrypted document. Never
+                // silently remove encryption or the source's assembly restrictions.
+                if (source.isEncrypted || !source.currentAccessPermission.canAssembleDocument()) {
+                    throw java.io.IOException(context.getString(R.string.pdf_split_protected_input))
+                }
                 require(fromPage >= 1 && toPage >= fromPage && toPage <= source.numberOfPages) {
                     "Invalid page range: $fromPage-$toPage / ${source.numberOfPages}"
                 }
-                PDDocument().use { output ->
+                PDDocument(scratchMemory()).use { output ->
                     for (index in (fromPage - 1) until toPage) {
+                        coroutine.ensureActive()
                         val page = source.getPage(index)
                         val imported = output.importPage(page)
                         // Resources can be inherited from the source page tree.
                         imported.resources = page.resources
                     }
+                    coroutine.ensureActive()
                     output.save(tempFile)
                 }
             }
-        }
-        if (compress) {
-            val rawFile = File.createTempFile("split_raw_", ".pdf", context.cacheDir)
-            try {
-                tempFile.copyTo(rawFile, overwrite = true)
-                compressPdfOffline(rawFile, tempFile)
-            } finally {
-                rawFile.delete()
+            coroutine.ensureActive()
+            if (compress) {
+                val rawFile = File.createTempFile("split_raw_", ".pdf", context.cacheDir)
+                try {
+                    tempFile.copyTo(rawFile, overwrite = true)
+                    coroutine.ensureActive()
+                    compressPdfOffline(rawFile, tempFile)
+                } finally {
+                    rawFile.delete()
+                }
             }
+            coroutine.ensureActive()
+            Pair(publish(context, tempFile, outputFileName), outputFileName)
+        } finally {
+            tempFile.delete()
         }
-        Pair(publishPdf(context, tempFile, outputFileName), outputFileName)
     } finally {
-        tempFile.delete()
+        staged.delete()
     }
 }
 

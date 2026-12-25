@@ -2,4 +2,6 @@
     <string name="pdf_save_as">Kopie speichern unter…</string>
     <string name="pdf_save_success">Kopie am ausgewählten Ziel gespeichert. Das Quelldokument wurde beibehalten.</string>
     <string name="pdf_save_failed">Die Kopie konnte nicht vollständig gespeichert werden. Das Quelldokument ist weiterhin verfügbar. Falls der Anbieter die Bereinigung verweigert hat, entfernen Sie die unvollständige Zieldatei.</string>
+    <string name="pdf_save_mismatch">Die gespeicherte Kopie stimmt nicht mit den Quelldaten überein. Das Zieldokument wurde behalten; prüfe es vor einem erneuten Versuch.</string>
+    <string name="pdf_save_unverified">Die Kopie am Ziel konnte nicht überprüft werden. Sie wurde behalten und nicht als erfolgreicher Export registriert.</string>
 </resources>

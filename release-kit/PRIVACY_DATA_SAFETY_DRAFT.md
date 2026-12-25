@@ -90,3 +90,38 @@ possibile uso di Internet per Google Mobile Ads e backup gestito da Android.
 Non cambia il link Privacy storico, il consenso, gli SDK, SAF, la policy
 Android Backup o la dichiarazione Data Safety; tale dichiarazione resta
 non approvata. Il link indisponibile resta un gate di pubblicazione.
+
+
+## Delta sorgente — protezione richieste pubblicitarie (QA / ID di test)
+
+Il candidato propone UMP 4.0.0 senza aggiornare GMA 23.6.0 o sostituire gli
+ID di test esistenti. Al primo ingresso in primo piano della Activity, dopo una nuova richiesta
+di aggiornamento UMP e il completamento senza errore dell'eventuale form,
+l'app può inizializzare GMA soltanto quando `canRequestAds()` lo consente.
+Gli errori, il consenso non aggiornato, le callback obsolete e la chiusura
+della Activity bloccano le richieste. La proprietà del gate è esclusiva
+a livello di processo anche in presenza di più istanze Activity; il nuovo
+proprietario invalida immediatamente banner e interstitial precedenti, e
+attende la conclusione effettiva di un eventuale flusso UMP già in corso.
+Ogni nuova richiesta verifica anche il valore corrente del SDK e richiede
+una Activity in primo piano. L’apertura del form UMP e l’inizializzazione
+GMA sono rinviate mentre la Activity è in background; una richiesta UMP
+che non può ancora presentare il form termina senza autorizzare annunci
+e viene ripetuta al rientro. La pausa scarta gli annunci e invalida le
+callback precedenti anche dopo la ripresa. Eccezioni sincrone GMA bloccano
+le richieste applicative fino a un nuovo tentativo esplicito; non attestano
+la terminazione di eventuali attività interne del SDK. Durante
+la modifica delle opzioni, i banner vengono distrutti e gli interstitial
+scartati prima di riaprire il form. In caso di errore/indisponibilità rimangono utilizzabili le
+funzioni PDF; la voce localizzata in Informazioni permette di ritentare.
+Questo controllo è deliberatamente più conservativo del riuso di un
+consenso precedente in caso di rete mancante.
+
+La configurazione del manifest rinvia la misurazione GMA all'inizializzazione
+esplicita. Non dimostra assenza di traffico o raccolta degli SDK: UMP deve
+contattare Google per l'aggiornamento; dipendenze/manifest unificato e traffico
+restano da verificare. Test automatici del gate non equivalgono a UMP reale,
+validazione della CMP o configurazione commerciale. Prima di ogni variante
+commerciale verificare account/ID, messaggi pubblicati, EEA/UK/CH, opzioni
+privacy, rifiuto, revoca, errori, annunci e Data Safety con prove reali.
+Nessuno stato release o gate viene promosso.

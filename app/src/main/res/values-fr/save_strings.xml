@@ -2,4 +2,6 @@
     <string name="pdf_save_as">Enregistrer une copie sous…</string>
     <string name="pdf_save_success">Copie enregistrée à la destination sélectionnée. Le document source a été conservé.</string>
     <string name="pdf_save_failed">Impossible de terminer la copie. Le document source reste disponible. Si le fournisseur a refusé le nettoyage, supprimez le fichier de destination incomplet.</string>
+    <string name="pdf_save_mismatch">La copie enregistrée ne correspond pas aux octets de la source. Le fichier de destination a été conservé ; vérifiez-le avant de réessayer.</string>
+    <string name="pdf_save_unverified">La copie de destination n’a pas pu être vérifiée. Elle a été conservée et n’est pas enregistrée comme export réussi.</string>
 </resources>

@@ -5,5 +5,7 @@
     <string name="pdf_extract_too_complex">النص المستخرج كبير جدًا أو معقد للغاية. جرّب تقسيم ملف PDF إلى مستندات أصغر.</string>
     <string name="pdf_extract_restricted">لا يسمح ملف PDF هذا باستخراج النص.</string>
     <string name="pdf_merge_protected_input">لا يمكن دمج ملف PDF المحمي هذا دون إزالة حمايته.</string>
+    <string name="pdf_split_protected_input">لا يمكن تقسيم ملف PDF المحمي هذا دون إزالة حمايته.</string>
     <string name="pdf_merge_storage_insufficient">لا توجد مساحة تخزين كافية لدمج ملفات PDF بأمان. حرّر مساحة أو ادمج عددًا أقل من الملفات.</string>
+    <string name="ad_privacy_options">خيارات خصوصية الإعلانات</string>
 </resources>

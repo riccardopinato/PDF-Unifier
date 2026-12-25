@@ -25,7 +25,8 @@ import java.io.IOException
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class PdfViewModelTest {
-    private class FakeEngine : PdfEngine {
+    private class FakeEngine(private val pageCountGate: CompletableDeferred<Int> =
+        CompletableDeferred<Int>().apply { complete(3) }) : PdfEngine {
         val gate = CompletableDeferred<Unit>()
         val requests = mutableListOf<PdfRequest>()
         override suspend fun generate(request: PdfRequest): Pair<Uri, String> {
@@ -33,7 +34,7 @@ class PdfViewModelTest {
             gate.await()
             return Uri.parse("content://test/result") to "result.pdf"
         }
-        override suspend fun pageCount(uri: Uri) = 3
+        override suspend fun pageCount(uri: Uri) = pageCountGate.await()
         override suspend fun extractText(uriOrPath: String): String = throw IOException("Unreadable PDF")
     }
     private class FakeHistory(private val fail: Boolean = false) : PdfHistory {
@@ -101,6 +102,65 @@ class PdfViewModelTest {
             assertFalse(model.showExtractedTextSheet.value)
             assertNull(model.extractedTextResult.value)
             assertFalse(model.isProcessing.value)
+        } finally { Dispatchers.resetMain() }
+    }
+
+    @Test fun splitWaitsForPageCountAndRejectsInvalidText() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val pages = CompletableDeferred<Int>()
+            val engine = FakeEngine(pages).apply { gate.complete(Unit) }
+            val model = PdfViewModel(ApplicationProvider.getApplicationContext<Context>(), engine, FakeHistory())
+            val uri = Uri.parse("content://test/a")
+            model.currentMode.value = AppMode.SPLIT_PDF
+            model.fileList.add(SelectedPdfItem(uri = uri, name = "a.pdf", sizeString = "1 KB"))
+            model.inspectPdfPageCount(uri)
+            runCurrent()
+            assertEquals(0, model.splitTotalPages.intValue)
+            model.performAction(false)
+            runCurrent()
+            assertTrue(engine.requests.isEmpty())
+            assertFalse(model.isProcessing.value)
+            pages.complete(3)
+            advanceUntilIdle()
+            assertEquals(3, model.splitTotalPages.intValue)
+            assertEquals("3", model.splitToPageText.value)
+            for ((from, to) in listOf("" to "3", "1" to "", "0" to "3", "3" to "2", "1" to "4", "999999999999" to "3")) {
+                model.splitFromPageText.value = from
+                model.splitToPageText.value = to
+                model.performAction(false)
+                runCurrent()
+                assertTrue(engine.requests.isEmpty())
+            }
+            model.splitFromPageText.value = "2"
+            model.splitToPageText.value = "3"
+            model.performAction(false)
+            advanceUntilIdle()
+            val request = engine.requests.single()
+            assertEquals(PdfAction.SPLIT, request.action)
+            assertEquals(2, request.fromPage)
+            assertEquals(3, request.toPage)
+            assertNotNull(model.resultUri.value)
+        } finally { Dispatchers.resetMain() }
+    }
+
+    @Test fun missingPageCountReportsFailureAndDoesNotSplit() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            val engine = FakeEngine(CompletableDeferred<Int>().apply { complete(0) }).apply { gate.complete(Unit) }
+            val model = PdfViewModel(ApplicationProvider.getApplicationContext<Context>(), engine, FakeHistory())
+            val uri = Uri.parse("content://test/a")
+            model.currentMode.value = AppMode.SPLIT_PDF
+            model.fileList.add(SelectedPdfItem(uri = uri, name = "a.pdf", sizeString = "1 KB"))
+            model.inspectPdfPageCount(uri)
+            advanceUntilIdle()
+            assertNotNull(model.errorMessage.value)
+            assertEquals(0, model.splitTotalPages.intValue)
+            model.performAction(true)
+            advanceUntilIdle()
+            assertTrue(engine.requests.isEmpty())
+            assertNull(model.pendingShare.value)
+            assertEquals(1, model.fileList.size)
         } finally { Dispatchers.resetMain() }
     }
 

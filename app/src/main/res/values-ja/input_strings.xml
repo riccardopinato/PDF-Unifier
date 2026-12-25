@@ -5,5 +5,7 @@
     <string name="pdf_extract_too_complex">抽出するテキストが大きすぎるか複雑すぎます。PDFを小さな文書に分割して再試行してください。</string>
     <string name="pdf_extract_restricted">このPDFはテキストの抽出を許可していません。</string>
     <string name="pdf_merge_protected_input">この保護されたPDFは、保護を解除せずに結合できません。</string>
+    <string name="pdf_split_protected_input">この保護されたPDFは、保護を解除せずに分割できません。</string>
     <string name="pdf_merge_storage_insufficient">PDFを安全に結合するための空き容量が不足しています。空き容量を増やすか、結合するPDFの数を減らしてください。</string>
+    <string name="ad_privacy_options">広告のプライバシー設定</string>
 </resources>

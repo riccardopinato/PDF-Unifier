@@ -5,5 +5,7 @@
     <string name="pdf_extract_too_complex">The extracted text is too large or complex. Try splitting the PDF into smaller documents.</string>
     <string name="pdf_extract_restricted">This PDF does not permit text extraction.</string>
     <string name="pdf_merge_protected_input">This protected PDF cannot be merged without removing its protection.</string>
+    <string name="pdf_split_protected_input">This protected PDF cannot be split without removing its protection.</string>
     <string name="pdf_merge_storage_insufficient">Not enough working storage to merge safely. Free up space or merge fewer PDFs.</string>
+    <string name="ad_privacy_options">Advertising privacy options</string>
 </resources>

@@ -5,5 +5,7 @@
     <string name="pdf_extract_too_complex">El texto extraído es demasiado extenso o complejo. Prueba a dividir el PDF en documentos más pequeños.</string>
     <string name="pdf_extract_restricted">Este PDF no permite extraer texto.</string>
     <string name="pdf_merge_protected_input">Este PDF protegido no se puede combinar sin eliminar su protección.</string>
+    <string name="pdf_split_protected_input">Este PDF protegido no se puede dividir sin eliminar su protección.</string>
     <string name="pdf_merge_storage_insufficient">No hay espacio de almacenamiento suficiente para combinar los PDF de forma segura. Libera espacio o combina menos archivos PDF.</string>
+    <string name="ad_privacy_options">Opciones de privacidad publicitaria</string>
 </resources>
