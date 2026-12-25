@@ -5,5 +5,6 @@
     <string name="pdf_extract_too_complex">निकाला गया पाठ बहुत बड़ा या जटिल है। PDF को छोटे दस्तावेज़ों में बाँटकर फिर कोशिश करें।</string>
     <string name="pdf_extract_restricted">यह PDF पाठ निकालने की अनुमति नहीं देता।</string>
     <string name="pdf_merge_protected_input">इस सुरक्षित PDF को उसकी सुरक्षा हटाए बिना मर्ज नहीं किया जा सकता।</string>
+    <string name="pdf_split_protected_input">इस सुरक्षित PDF को उसकी सुरक्षा हटाए बिना विभाजित नहीं किया जा सकता।</string>
     <string name="pdf_merge_storage_insufficient">PDF को सुरक्षित रूप से मर्ज करने के लिए पर्याप्त खाली स्टोरेज नहीं है। जगह खाली करें या कम PDF मर्ज करें।</string>
 </resources>

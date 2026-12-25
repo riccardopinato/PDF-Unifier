@@ -5,5 +5,6 @@
     <string name="pdf_extract_too_complex">提取的文本过长或过于复杂。请尝试将 PDF 拆分为较小的文档。</string>
     <string name="pdf_extract_restricted">此 PDF 不允许提取文本。</string>
     <string name="pdf_merge_protected_input">此受保护的 PDF 无法在不移除保护的情况下合并。</string>
+    <string name="pdf_split_protected_input">此受保护的 PDF 无法在不移除保护的情况下拆分。</string>
     <string name="pdf_merge_storage_insufficient">可用存储空间不足，无法安全合并 PDF。请释放空间或减少要合并的 PDF 数量。</string>
 </resources>

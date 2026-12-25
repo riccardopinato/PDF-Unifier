@@ -2433,41 +2433,59 @@ internal suspend fun splitPdf(
     uri: Uri,
     fromPage: Int,
     toPage: Int,
-    compress: Boolean
+    compress: Boolean,
+    publish: (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
+    val coroutine = kotlinx.coroutines.currentCoroutineContext()
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val outputFileName = "PDF_Estratto_p${fromPage}_p${toPage}_$timeStamp.pdf"
-    val tempFile = File.createTempFile("split_", ".pdf", context.cacheDir)
+    // Read one bounded private snapshot; do not hold a provider stream during PDFBox work.
+    val staged = stagePdf(context, uri)
     try {
-        (context.contentResolver.openInputStream(uri)
-            ?: throw java.io.IOException("Unable to open PDF stream")).use { input ->
-            PDDocument.load(input).use { source ->
+        coroutine.ensureActive()
+        val tempFile = File.createTempFile("split_", ".pdf", context.cacheDir)
+        try {
+            fun scratchMemory() = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly()
+                .setTempDir(context.cacheDir)
+            PDDocument.load(staged, scratchMemory()).use { source ->
+                // Like merge, split produces a NEW unencrypted document. Never
+                // silently remove encryption or the source's assembly restrictions.
+                if (source.isEncrypted || !source.currentAccessPermission.canAssembleDocument()) {
+                    throw java.io.IOException(context.getString(R.string.pdf_split_protected_input))
+                }
                 require(fromPage >= 1 && toPage >= fromPage && toPage <= source.numberOfPages) {
                     "Invalid page range: $fromPage-$toPage / ${source.numberOfPages}"
                 }
-                PDDocument().use { output ->
+                PDDocument(scratchMemory()).use { output ->
                     for (index in (fromPage - 1) until toPage) {
+                        coroutine.ensureActive()
                         val page = source.getPage(index)
                         val imported = output.importPage(page)
                         // Resources can be inherited from the source page tree.
                         imported.resources = page.resources
                     }
+                    coroutine.ensureActive()
                     output.save(tempFile)
                 }
             }
-        }
-        if (compress) {
-            val rawFile = File.createTempFile("split_raw_", ".pdf", context.cacheDir)
-            try {
-                tempFile.copyTo(rawFile, overwrite = true)
-                compressPdfOffline(rawFile, tempFile)
-            } finally {
-                rawFile.delete()
+            coroutine.ensureActive()
+            if (compress) {
+                val rawFile = File.createTempFile("split_raw_", ".pdf", context.cacheDir)
+                try {
+                    tempFile.copyTo(rawFile, overwrite = true)
+                    coroutine.ensureActive()
+                    compressPdfOffline(rawFile, tempFile)
+                } finally {
+                    rawFile.delete()
+                }
             }
+            coroutine.ensureActive()
+            Pair(publish(context, tempFile, outputFileName), outputFileName)
+        } finally {
+            tempFile.delete()
         }
-        Pair(publishPdf(context, tempFile, outputFileName), outputFileName)
     } finally {
-        tempFile.delete()
+        staged.delete()
     }
 }
 

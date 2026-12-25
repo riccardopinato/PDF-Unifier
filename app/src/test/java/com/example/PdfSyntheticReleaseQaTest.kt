@@ -88,6 +88,91 @@ class PdfSyntheticReleaseQaTest {
         resolver.registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
     }
 
+    @Test fun splitRefusesEmptyPasswordProtectedPdfEvenIfAssemblyIsAllowed() = runBlocking {
+        for (canAssemble in listOf(false, true)) {
+            val bytes = ByteArrayOutputStream().use { output ->
+                PDDocument().use { document ->
+                    document.addPage(PDPage())
+                    val permissions = AccessPermission().apply { setCanAssembleDocument(canAssemble) }
+                    document.protect(StandardProtectionPolicy("synthetic-owner-only", "", permissions).apply {
+                        encryptionKeyLength = 128
+                    })
+                    document.save(output)
+                }
+                output.toByteArray()
+            }
+            // These inputs are readable without a password, yet a fresh output would
+            // strip their encryption (regardless of the source assembly permission).
+            PDDocument.load(bytes).use {
+                assertTrue(it.isEncrypted)
+                assertEquals(canAssemble, it.currentAccessPermission.canAssembleDocument())
+            }
+            fixtureAt(source, bytes)
+            val before = context.cacheDir.listFiles().orEmpty().toSet()
+            for (compress in listOf(false, true)) {
+                try {
+                    splitPdf(context, source, 1, 1, compress) { _, _, _ ->
+                        error("Protected split input must not publish")
+                    }
+                    fail("Expected protected-input error")
+                } catch (failure: IOException) {
+                    assertEquals(context.getString(R.string.pdf_split_protected_input), failure.message)
+                }
+                assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+                context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+            }
+        }
+    }
+
+    @Test fun splitPreservesPageRangeRotationAndTextAndCleansSnapshots() = runBlocking {
+        val bytes = pdf(3, withText = true)
+        fixtureAt(source, bytes)
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        var publications = 0
+        val result = splitPdf(context, source, 2, 3, false) { _, file, name ->
+            publications++
+            assertTrue(name.endsWith(".pdf"))
+            PDDocument.load(file).use { output ->
+                assertFalse(output.isEncrypted)
+                assertEquals(2, output.numberOfPages)
+                assertEquals(90, output.getPage(0).rotation)
+                assertEquals(0, output.getPage(1).rotation)
+                assertEquals("Synthetic page 2", extractBoundedPdfText(output) {})
+            }
+            destination
+        }
+        assertEquals(destination, result.first)
+        assertEquals(1, publications)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+        context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+    }
+
+    @Test fun cancelledSplitProviderReadDoesNotPublishAndClosesSnapshot() = runBlocking {
+        val detached = Job()
+        var closed = false
+        resolver.registerInputStreamSupplier(source) {
+            object : InputStream() {
+                override fun read(): Int = error("Expected bounded bulk reads")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    detached.cancel()
+                    b[off] = 37
+                    return 1
+                }
+                override fun close() { closed = true }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        try {
+            withContext(detached) {
+                splitPdf(context, source, 1, 1, false) { _, _, _ -> error("Cancelled split must not publish") }
+            }
+            fail("Expected cooperative cancellation")
+        } catch (_: CancellationException) { }
+        finally { detached.cancel() }
+        assertTrue(closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+    }
+
     @Test fun sendSizeAtExactLimitRetainsTheOriginalBytesAndSavesTheSameCopy() = runBlocking {
         val bytes = pdf(withText = true)
         fixtureAt(source, bytes)
