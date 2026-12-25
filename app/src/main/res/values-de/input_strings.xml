@@ -7,4 +7,5 @@
     <string name="pdf_merge_protected_input">Diese geschützte PDF-Datei kann nicht zusammengeführt werden, ohne ihren Schutz zu entfernen.</string>
     <string name="pdf_split_protected_input">Diese geschützte PDF-Datei kann nicht geteilt werden, ohne ihren Schutz zu entfernen.</string>
     <string name="pdf_merge_storage_insufficient">Nicht genug freier Speicherplatz für eine sichere Zusammenführung. Gib Speicherplatz frei oder führe weniger PDF-Dateien zusammen.</string>
+    <string name="ad_privacy_options">Datenschutzoptionen für Werbung</string>
 </resources>

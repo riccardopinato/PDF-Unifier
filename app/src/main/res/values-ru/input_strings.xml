@@ -7,4 +7,5 @@
     <string name="pdf_merge_protected_input">Этот защищённый PDF нельзя объединить без снятия защиты.</string>
     <string name="pdf_split_protected_input">Этот защищённый PDF нельзя разделить без снятия защиты.</string>
     <string name="pdf_merge_storage_insufficient">Недостаточно свободного места для безопасного объединения PDF. Освободите место или объедините меньше PDF-файлов.</string>
+    <string name="ad_privacy_options">Настройки конфиденциальности рекламы</string>
 </resources>

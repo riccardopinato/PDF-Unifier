@@ -91,6 +91,7 @@ dependencies {
   implementation("androidx.exifinterface:exifinterface:1.4.2")
   implementation("com.google.mlkit:text-recognition:16.0.1")
   implementation(libs.play.services.ads)
+  implementation(libs.user.messaging.platform)
   implementation(platform(libs.androidx.compose.bom))
   implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
