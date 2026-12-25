@@ -7,4 +7,5 @@
     <string name="pdf_merge_protected_input">Questo PDF protetto non può essere unito senza rimuovere la protezione.</string>
     <string name="pdf_split_protected_input">Questo PDF protetto non può essere diviso senza rimuovere la protezione.</string>
     <string name="pdf_merge_storage_insufficient">Spazio di lavoro insufficiente per unire i PDF in sicurezza. Libera spazio o unisci meno PDF.</string>
+    <string name="ad_privacy_options">Opzioni privacy degli annunci</string>
 </resources>

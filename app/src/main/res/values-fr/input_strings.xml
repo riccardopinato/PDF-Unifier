@@ -7,4 +7,5 @@
     <string name="pdf_merge_protected_input">Ce PDF protégé ne peut pas être fusionné sans supprimer sa protection.</string>
     <string name="pdf_split_protected_input">Ce PDF protégé ne peut pas être divisé sans supprimer sa protection.</string>
     <string name="pdf_merge_storage_insufficient">Espace de stockage de travail insuffisant pour fusionner les PDF en toute sécurité. Libérez de l’espace ou fusionnez moins de PDF.</string>
+    <string name="ad_privacy_options">Options de confidentialité publicitaire</string>
 </resources>
