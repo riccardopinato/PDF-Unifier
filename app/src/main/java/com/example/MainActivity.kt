@@ -1080,10 +1080,8 @@ fun PdfUnifierScreen(
         }
     }
 
-    val fromPage = splitFromPageText.toIntOrNull() ?: 1
-    val toPage = splitToPageText.toIntOrNull() ?: 1
     val isSplitRangeValid = if (currentMode == AppMode.SPLIT_PDF) {
-        fromPage in 1..toPage && (splitTotalPages == 0 || toPage <= splitTotalPages)
+        isPdfSplitRangeValid(splitTotalPages, splitFromPageText, splitToPageText)
     } else true
 
     val isReady = when (currentMode) {
@@ -1878,6 +1876,7 @@ fun SplitOptionsCard(
             ) {
                 OutlinedTextField(
                     value = splitFromPageText,
+                    enabled = splitTotalPages > 0,
                     onValueChange = onFromChanged,
                     label = { Text(stringResource(R.string.split_from_label), color = Color(0xFFB0BEC5), fontSize = 12.sp) },
                     singleLine = true,
@@ -1898,6 +1897,7 @@ fun SplitOptionsCard(
 
                 OutlinedTextField(
                     value = splitToPageText,
+                    enabled = splitTotalPages > 0,
                     onValueChange = onToChanged,
                     label = { Text(stringResource(R.string.split_to_label), color = Color(0xFFB0BEC5), fontSize = 12.sp) },
                     singleLine = true,

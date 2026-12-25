@@ -13,6 +13,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+internal fun isPdfSplitRangeValid(totalPages: Int, fromText: String, toText: String): Boolean {
+    val from = fromText.toIntOrNull() ?: return false
+    val to = toText.toIntOrNull() ?: return false
+    return totalPages > 0 && from >= 1 && to >= from && to <= totalPages
+}
+
 internal class PdfViewModel(
     context: Context,
     private val engine: PdfEngine = AndroidPdfEngine(context),
@@ -86,6 +92,10 @@ internal class PdfViewModel(
             try {
                 val count = engine.pageCount(uri)
                 if (version == inspectionVersion && fileList.singleOrNull()?.uri == uri) {
+                    if (count <= 0) {
+                        errorMessage.value = app.getString(R.string.pdf_input_unreadable)
+                        return@launch
+                    }
                     splitTotalPages.intValue = count
                     splitFromPageText.value = "1"
                     splitToPageText.value = count.coerceAtLeast(1).toString()
@@ -120,6 +130,9 @@ internal class PdfViewModel(
     }
 
     fun performAction(share: Boolean) {
+        if (currentMode.value == AppMode.SPLIT_PDF &&
+            (fileList.size != 1 || !isPdfSplitRangeValid(splitTotalPages.intValue,
+                splitFromPageText.value, splitToPageText.value))) return
         val action = when (currentMode.value) {
             AppMode.MERGE_PDF -> PdfAction.MERGE
             AppMode.IMAGE_TO_PDF -> PdfAction.IMAGE_TO_PDF
