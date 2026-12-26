@@ -9,7 +9,28 @@ import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.DigestInputStream
+import java.security.MessageDigest
 import java.util.UUID
+
+/** Verify retained bytes after destination closes, before exposing output. */
+internal fun writeVerifiedPdf(
+    source: File,
+    expectedBytes: Long,
+    openOutput: () -> OutputStream,
+    openReadback: () -> InputStream
+) {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val copied = openOutput().use { output ->
+        DigestInputStream(source.inputStream(), digest).use { input -> input.copyTo(output) }
+    }
+    if (copied != expectedBytes) throw IOException("Incomplete PDF write")
+    openReadback().use { actual ->
+        PdfCopyIntegrity.verify(actual, expectedBytes, digest.digest()) {}
+    }
+}
 
 /** Call from Dispatchers.IO, after closing the generated PDF. */
 internal fun publishPdf(context: Context, source: File, fileName: String): Uri {
@@ -33,11 +54,15 @@ internal fun publishPdf(context: Context, source: File, fileName: String): Uri {
         val uri = resolver.insert(MediaStore.Files.getContentUri("external"), values)
             ?: throw IOException("Unable to create the destination PDF")
         try {
-            val copied = (resolver.openOutputStream(uri, "w")
-                ?: throw IOException("Unable to open the destination PDF")).use { output ->
-                source.inputStream().use { input -> input.copyTo(output) }
-            }
-            if (copied != expectedBytes) throw IOException("Incomplete PDF write")
+            writeVerifiedPdf(source, expectedBytes,
+                openOutput = {
+                    resolver.openOutputStream(uri, "w")
+                        ?: throw IOException("Unable to open the destination PDF")
+                },
+                openReadback = {
+                    resolver.openInputStream(uri)
+                        ?: throw IOException("Unable to verify the destination PDF")
+                })
             val published = resolver.update(uri, ContentValues().apply {
                 put(MediaStore.MediaColumns.IS_PENDING, 0)
             }, null, null)
@@ -60,13 +85,7 @@ internal fun publishPdf(context: Context, source: File, fileName: String): Uri {
     if (!directory.mkdirs()) throw IOException("Unable to create the output folder")
     val destination = File(directory, fileName)
     try {
-        source.inputStream().use { input ->
-            destination.outputStream().use { output ->
-                if (input.copyTo(output) != expectedBytes) {
-                    throw IOException("Incomplete PDF write")
-                }
-            }
-        }
+        writeVerifiedPdf(source, expectedBytes, destination::outputStream, destination::inputStream)
         return FileProvider.getUriForFile(
             context, "${context.packageName}.fileprovider", destination
         )
