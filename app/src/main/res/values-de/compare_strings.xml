@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">Mit anderem PDF vergleichen</string>
+    <string name="compare_title">Extrahierten Text vergleichen</string>
+    <string name="compare_scope">Das geöffnete PDF ist das Original; das ausgewählte PDF ist die überarbeitete Version. Verglichen wird nur extrahierter Text, nicht Layout, Bilder, gescannte Seiten oder Dateibytes. Zeilennummern beziehen sich auf den extrahierten Text.</string>
+    <string name="compare_loading">Lokales Extrahieren und Vergleichen…</string>
+    <string name="compare_equal_text">Keine Unterschiede im extrahierten Text. Die PDF-Dateien können trotzdem abweichen.</string>
+    <string name="compare_counts">Entfernte Originalzeilen: %1$d · Neue überarbeitete Zeilen: %2$d</string>
+    <string name="compare_removed_line">Originalzeile %1$d (entfernt)</string>
+    <string name="compare_added_line">Überarbeitete Zeile %1$d (hinzugefügt)</string>
+    <string name="compare_same_document">Wählen Sie ein anderes PDF.</string>
+    <string name="compare_limit">Maximal 400 extrahierte Zeilen und 50.000 Zeichen pro Dokument.</string>
+    <string name="compare_no_text">Mindestens ein PDF enthält keinen extrahierbaren Text. Vergleich nicht verfügbar.</string>
+    <string name="compare_failed">Diese PDFs konnten nicht verglichen werden.</string>
+    <string name="compare_cancel">Abbrechen</string>
+    <string name="compare_close">Schließen</string>
+</resources>

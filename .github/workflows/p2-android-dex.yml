@@ -109,12 +109,11 @@ jobs:
           python3 .factory-p2-dex/release-kit/v1/product-quality-2027/inspect_artifact.py \
             "$out/PDFUnifier-QA-NOT-FOR-PLAY.aab" --kind app > "$out/dex-report.json"
 
-      - name: Upload unsigned QA bundle (not for Play)
+      - name: Upload unsigned QA bundle evidence only (not for Play)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: PDFUnifier-UNSIGNED-NOT-FOR-PLAY-${{ github.event.pull_request.head.sha || github.sha }}
+          name: PDFUnifier-UNSIGNED-EVIDENCE-NOT-FOR-PLAY-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
-            build/unsigned-qa-bundle/PDFUnifier-QA-NOT-FOR-PLAY.aab
             build/unsigned-qa-bundle/unsigned-receipt.json
             build/unsigned-qa-bundle/dex-report.json
           if-no-files-found: error

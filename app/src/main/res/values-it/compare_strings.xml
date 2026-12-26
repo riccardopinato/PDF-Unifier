@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">Confronta con un altro PDF</string>
+    <string name="compare_title">Confronto del testo estratto</string>
+    <string name="compare_scope">Il PDF aperto è l’originale; quello selezionato è la versione aggiornata. Si confronta solo il testo estratto, non impaginazione, immagini, pagine scansionate o byte dei file. I numeri indicano le righe del testo estratto.</string>
+    <string name="compare_loading">Estrazione e confronto in locale…</string>
+    <string name="compare_equal_text">Nessuna differenza nel testo estratto. I file PDF possono comunque differire.</string>
+    <string name="compare_counts">Righe originali rimosse: %1$d · Righe aggiornate aggiunte: %2$d</string>
+    <string name="compare_removed_line">Riga originale %1$d (rimossa)</string>
+    <string name="compare_added_line">Riga aggiornata %1$d (aggiunta)</string>
+    <string name="compare_same_document">Scegli un PDF diverso.</string>
+    <string name="compare_limit">Il confronto è limitato a 400 righe estratte e 50.000 caratteri per documento.</string>
+    <string name="compare_no_text">Almeno un PDF non contiene testo estraibile. Confronto non disponibile.</string>
+    <string name="compare_failed">Impossibile confrontare questi PDF.</string>
+    <string name="compare_cancel">Annulla</string>
+    <string name="compare_close">Chiudi</string>
+</resources>

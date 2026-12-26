@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">Comparer avec un autre PDF</string>
+    <string name="compare_title">Comparer le texte extrait</string>
+    <string name="compare_scope">Le PDF ouvert est l’original ; le PDF sélectionné est la version révisée. Seul le texte extrait est comparé, pas la mise en page, les images, les pages numérisées ni les octets. Les numéros désignent les lignes du texte extrait.</string>
+    <string name="compare_loading">Extraction et comparaison locales…</string>
+    <string name="compare_equal_text">Aucune différence dans le texte extrait. Les fichiers PDF peuvent encore différer.</string>
+    <string name="compare_counts">Lignes originales supprimées : %1$d · Lignes révisées ajoutées : %2$d</string>
+    <string name="compare_removed_line">Ligne originale %1$d (supprimée)</string>
+    <string name="compare_added_line">Ligne révisée %1$d (ajoutée)</string>
+    <string name="compare_same_document">Choisissez un autre PDF.</string>
+    <string name="compare_limit">La comparaison est limitée à 400 lignes extraites et 50 000 caractères par document.</string>
+    <string name="compare_no_text">Au moins un PDF ne contient aucun texte extractible. Comparaison indisponible.</string>
+    <string name="compare_failed">Impossible de comparer ces PDF.</string>
+    <string name="compare_cancel">Annuler</string>
+    <string name="compare_close">Fermer</string>
+</resources>

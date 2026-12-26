@@ -43,7 +43,8 @@ internal fun rememberPdfPage(model: PdfReaderViewModel, index: Int, edge: Int): 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PdfReaderScreen(model: PdfReaderViewModel, name: String, onBack: () -> Unit, onExternal: () -> Unit, onShare: () -> Unit, ocrExportBusy: Boolean, onSaveOcrText: (String, Int) -> Unit) {
+internal fun PdfReaderScreen(model: PdfReaderViewModel, name: String, onBack: () -> Unit, onExternal: () -> Unit, onShare: () -> Unit, onCompare: () -> Unit, comparePickerBusy: Boolean, ocrExportBusy: Boolean, onSaveOcrText: (String, Int) -> Unit) {
+    PdfComparisonDialog(model.comparison)
     val count by model.count
     val page by model.page
     val error by model.error
@@ -104,6 +105,8 @@ internal fun PdfReaderScreen(model: PdfReaderViewModel, name: String, onBack: ()
                         },
                         onThumbnails = { showThumbnails = true },
                         onOcr = { model.ocr.start(page) },
+                        onCompare = onCompare,
+                        compareEnabled = !comparePickerBusy && model.comparison.canStart,
                         onShare = onShare,
                         onExternal = onExternal
                     )

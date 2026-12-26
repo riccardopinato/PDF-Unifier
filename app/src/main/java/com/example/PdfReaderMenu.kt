@@ -20,6 +20,8 @@ internal fun PdfReaderMenu(
     onBookmarks: () -> Unit,
     onThumbnails: () -> Unit,
     onOcr: () -> Unit,
+    onCompare: () -> Unit,
+    compareEnabled: Boolean,
     onShare: () -> Unit,
     onExternal: () -> Unit
 ) {
@@ -42,6 +44,9 @@ internal fun PdfReaderMenu(
                 text = { Text(stringResource(R.string.ocr_action)) },
                 leadingIcon = { Icon(Icons.Default.TextSnippet, contentDescription = null) },
                 onClick = { expanded = false; onOcr() })
+            DropdownMenuItem(enabled = ready && compareEnabled,
+                text = { Text(stringResource(R.string.compare_action)) },
+                onClick = { expanded = false; onCompare() })
             HorizontalDivider()
             DropdownMenuItem(enabled = ready,
                 text = { Text(stringResource(R.string.reader_share_pdf)) },

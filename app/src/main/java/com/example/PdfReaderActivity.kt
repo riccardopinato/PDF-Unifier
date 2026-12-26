@@ -27,6 +27,24 @@ class PdfReaderActivity : ComponentActivity() {
     private lateinit var reader: PdfReaderViewModel
     private var pendingOcrTextToken by mutableStateOf<String?>(null)
     private var preparingOcrText by mutableStateOf(false)
+    private var comparisonPickerBusy by mutableStateOf(false)
+    private val selectComparison = registerForActivityResult(ActivityResultContracts.OpenDocument()) { revised ->
+        comparisonPickerBusy = false
+        if (revised != null && ::reader.isInitialized) {
+            intent.data?.let { original -> reader.comparison.start(original, revised) }
+        }
+    }
+
+    private fun selectComparisonPdf() {
+        if (comparisonPickerBusy || !reader.comparison.canStart) return
+        comparisonPickerBusy = true
+        try {
+            selectComparison.launch(arrayOf("application/pdf"))
+        } catch (_: Exception) {
+            comparisonPickerBusy = false
+            Toast.makeText(this, R.string.compare_failed, Toast.LENGTH_LONG).show()
+        }
+    }
 
     // Register unconditionally so Android can deliver a result after Activity recreation.
     private val createOcrText = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { destination ->
@@ -64,6 +82,7 @@ class PdfReaderActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingOcrTextToken = savedInstanceState?.getString("pending_ocr_text_token")
+        comparisonPickerBusy = savedInstanceState?.getBoolean("comparison_picker_busy") ?: false
         enableEdgeToEdge()
         val uri = intent.data ?: run { finish(); return }
         reader = ViewModelProvider(this,
@@ -76,6 +95,8 @@ class PdfReaderActivity : ComponentActivity() {
                 PdfReaderScreen(reader, name, onBack = { finish() },
                     onExternal = { openPdfExternally(this, uri) },
                     onShare = { sharePdfFromReader(this, uri, name) },
+                    onCompare = ::selectComparisonPdf,
+                    comparePickerBusy = comparisonPickerBusy,
                     ocrExportBusy = preparingOcrText || pendingOcrTextToken != null || reader.ocrExport.busy,
                     onSaveOcrText = { text, page -> exportOcrText(text, page, name) })
             }
@@ -89,6 +110,7 @@ class PdfReaderActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         pendingOcrTextToken?.let { outState.putString("pending_ocr_text_token", it) }
+        outState.putBoolean("comparison_picker_busy", comparisonPickerBusy)
         if (::reader.isInitialized && reader.count.intValue > 0) outState.putInt("reader_page", reader.page.intValue)
         super.onSaveInstanceState(outState)
     }
