@@ -8,6 +8,8 @@ on:
       - "gradle/**"
       - "settings.gradle.kts"
       - "scripts/verify_unsigned_qa_bundle.py"
+      - "scripts/prefetch_robolectric.py"
+      - "scripts/test_prefetch_robolectric.py"
   workflow_dispatch:
 
 permissions:
@@ -49,7 +51,14 @@ jobs:
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 \
             -dname "CN=CI Android Debug,O=Internal QA,C=US"
 
+      - name: Prefetch and verify pinned Robolectric SDK artifacts (runner-local)
+        run: |
+          python3 -m unittest discover -s scripts -p test_prefetch_robolectric.py
+          python3 scripts/prefetch_robolectric.py --repository "$RUNNER_TEMP/robolectric-maven-repository"
+
       - name: Build and test debug
+        env:
+          ROBOLECTRIC_PREFETCH_REPOSITORY: ${{ runner.temp }}/robolectric-maven-repository
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug
 
       - name: Checkout pinned Factory DEX inspector (evidence only)

@@ -65,7 +65,21 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Robolectric resolves Android SDK JARs outside Gradle's mavenCentral().
+      // Use the canonical Maven Central HTTPS endpoint for these test-only downloads.
+      all {
+        it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+        // The authorized CI prefetch writes verified POM/JAR pairs here before tests.
+        // Leave local development and the normal verified resolver unchanged.
+        providers.environmentVariable("ROBOLECTRIC_PREFETCH_REPOSITORY").orNull?.let { prefetchedRepo ->
+          it.systemProperty("maven.repo.local", prefetchedRepo)
+        }
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
