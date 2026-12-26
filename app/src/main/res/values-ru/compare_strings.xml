@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">Сравнить с другим PDF</string>
+    <string name="compare_title">Сравнение извлечённого текста</string>
+    <string name="compare_scope">Открытый PDF — оригинал, выбранный — новая версия. Сравнивается только извлечённый текст, а не оформление, изображения, сканы или байты файлов. Номера относятся к строкам извлечённого текста.</string>
+    <string name="compare_loading">Локальное извлечение и сравнение…</string>
+    <string name="compare_equal_text">В извлечённом тексте нет различий. Сами PDF-файлы могут отличаться.</string>
+    <string name="compare_counts">Удалено строк оригинала: %1$d · Добавлено строк новой версии: %2$d</string>
+    <string name="compare_removed_line">Строка оригинала %1$d (удалена)</string>
+    <string name="compare_added_line">Строка новой версии %1$d (добавлена)</string>
+    <string name="compare_same_document">Выберите другой PDF.</string>
+    <string name="compare_limit">Не более 400 извлечённых строк и 50 000 символов на документ.</string>
+    <string name="compare_no_text">Хотя бы один PDF не содержит извлекаемого текста. Сравнение недоступно.</string>
+    <string name="compare_failed">Не удалось сравнить эти PDF.</string>
+    <string name="compare_cancel">Отмена</string>
+    <string name="compare_close">Закрыть</string>
+</resources>

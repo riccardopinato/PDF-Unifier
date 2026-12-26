@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">المقارنة مع ملف PDF آخر</string>
+    <string name="compare_title">مقارنة النص المستخرج</string>
+    <string name="compare_scope">ملف PDF المفتوح هو الأصل، والمحدد هو النسخة المعدلة. تتم مقارنة النص المستخرج فقط، دون التنسيق أو الصور أو الصفحات الممسوحة أو بايتات الملفات. تشير أرقام الأسطر إلى النص المستخرج.</string>
+    <string name="compare_loading">جارٍ الاستخراج والمقارنة محليًا…</string>
+    <string name="compare_equal_text">لا توجد اختلافات في النص المستخرج. قد تختلف ملفات PDF نفسها.</string>
+    <string name="compare_counts">الأسطر الأصلية المحذوفة: %1$d · الأسطر المعدلة المضافة: %2$d</string>
+    <string name="compare_removed_line">السطر الأصلي %1$d (محذوف)</string>
+    <string name="compare_added_line">السطر المعدل %1$d (مضاف)</string>
+    <string name="compare_same_document">اختر ملف PDF آخر.</string>
+    <string name="compare_limit">الحد الأقصى لكل مستند هو 400 سطر مستخرج و50,000 حرف.</string>
+    <string name="compare_no_text">لا يحتوي ملف PDF واحد على الأقل على نص قابل للاستخراج. المقارنة غير متاحة.</string>
+    <string name="compare_failed">تعذرت مقارنة ملفات PDF هذه.</string>
+    <string name="compare_cancel">إلغاء</string>
+    <string name="compare_close">إغلاق</string>
+</resources>

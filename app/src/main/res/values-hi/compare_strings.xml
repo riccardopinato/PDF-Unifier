@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">दूसरे PDF से तुलना करें</string>
+    <string name="compare_title">निकाले गए पाठ की तुलना</string>
+    <string name="compare_scope">खुला PDF मूल है और चुना गया PDF संशोधित संस्करण है। केवल निकाले गए पाठ की तुलना होती है, लेआउट, चित्र, स्कैन किए पृष्ठ या फ़ाइल बाइट की नहीं। पंक्ति संख्या निकाले गए पाठ की है।</string>
+    <string name="compare_loading">डिवाइस पर पाठ निकालकर तुलना हो रही है…</string>
+    <string name="compare_equal_text">निकाले गए पाठ में कोई अंतर नहीं है। PDF फ़ाइलें फिर भी अलग हो सकती हैं।</string>
+    <string name="compare_counts">मूल से हटाई गई पंक्तियाँ: %1$d · संशोधित में जोड़ी गई पंक्तियाँ: %2$d</string>
+    <string name="compare_removed_line">मूल पंक्ति %1$d (हटाई गई)</string>
+    <string name="compare_added_line">संशोधित पंक्ति %1$d (जोड़ी गई)</string>
+    <string name="compare_same_document">कोई दूसरा PDF चुनें।</string>
+    <string name="compare_limit">प्रति दस्तावेज़ अधिकतम 400 निकाली गई पंक्तियाँ और 50,000 अक्षर।</string>
+    <string name="compare_no_text">कम से कम एक PDF में निकालने योग्य पाठ नहीं है। तुलना उपलब्ध नहीं है।</string>
+    <string name="compare_failed">इन PDF की तुलना नहीं हो सकी।</string>
+    <string name="compare_cancel">रद्द करें</string>
+    <string name="compare_close">बंद करें</string>
+</resources>

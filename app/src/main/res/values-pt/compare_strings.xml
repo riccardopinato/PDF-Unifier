@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">Comparar com outro PDF</string>
+    <string name="compare_title">Comparar texto extraído</string>
+    <string name="compare_scope">O PDF aberto é o original; o selecionado é a versão revista. Compara-se apenas o texto extraído, não o layout, imagens, páginas digitalizadas ou bytes. Os números indicam linhas do texto extraído.</string>
+    <string name="compare_loading">A extrair e comparar localmente…</string>
+    <string name="compare_equal_text">Não há diferenças no texto extraído. Os ficheiros PDF podem ainda diferir.</string>
+    <string name="compare_counts">Linhas originais removidas: %1$d · Linhas revistas adicionadas: %2$d</string>
+    <string name="compare_removed_line">Linha original %1$d (removida)</string>
+    <string name="compare_added_line">Linha revista %1$d (adicionada)</string>
+    <string name="compare_same_document">Escolha outro PDF.</string>
+    <string name="compare_limit">Limite de 400 linhas extraídas e 50.000 caracteres por documento.</string>
+    <string name="compare_no_text">Pelo menos um PDF não contém texto extraível. Comparação indisponível.</string>
+    <string name="compare_failed">Não foi possível comparar estes PDF.</string>
+    <string name="compare_cancel">Cancelar</string>
+    <string name="compare_close">Fechar</string>
+</resources>

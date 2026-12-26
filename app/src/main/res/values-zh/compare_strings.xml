@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">与另一个 PDF 比较</string>
+    <string name="compare_title">比较提取的文本</string>
+    <string name="compare_scope">当前打开的 PDF 为原始版本，选中的 PDF 为修订版本。仅比较提取的文本，不比较版式、图片、扫描页或文件字节。行号对应提取的文本。</string>
+    <string name="compare_loading">正在本地提取和比较…</string>
+    <string name="compare_equal_text">提取的文本没有差异。PDF 文件本身仍可能不同。</string>
+    <string name="compare_counts">原版本删除行：%1$d · 修订版新增行：%2$d</string>
+    <string name="compare_removed_line">原版本第 %1$d 行（删除）</string>
+    <string name="compare_added_line">修订版第 %1$d 行（新增）</string>
+    <string name="compare_same_document">请选择另一个 PDF。</string>
+    <string name="compare_limit">每个文档最多比较 400 行提取文本和 50,000 个字符。</string>
+    <string name="compare_no_text">至少一个 PDF 没有可提取的文本，无法比较。</string>
+    <string name="compare_failed">无法比较这些 PDF。</string>
+    <string name="compare_cancel">取消</string>
+    <string name="compare_close">关闭</string>
+</resources>
