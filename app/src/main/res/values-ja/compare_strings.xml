@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_action">別のPDFと比較</string>
+    <string name="compare_title">抽出テキストを比較</string>
+    <string name="compare_scope">開いているPDFが元の文書、選択したPDFが改訂版です。抽出テキストのみを比較し、レイアウト、画像、スキャンページ、ファイルのバイトは比較しません。行番号は抽出テキストの行です。</string>
+    <string name="compare_loading">端末内で抽出・比較中…</string>
+    <string name="compare_equal_text">抽出テキストに差はありません。PDFファイル自体は異なる可能性があります。</string>
+    <string name="compare_counts">元の削除行：%1$d · 改訂版の追加行：%2$d</string>
+    <string name="compare_removed_line">元の行 %1$d（削除）</string>
+    <string name="compare_added_line">改訂版の行 %1$d（追加）</string>
+    <string name="compare_same_document">別のPDFを選択してください。</string>
+    <string name="compare_limit">各文書の上限は抽出400行・50,000文字です。</string>
+    <string name="compare_no_text">少なくとも一方のPDFに抽出可能なテキストがありません。比較できません。</string>
+    <string name="compare_failed">PDFを比較できませんでした。</string>
+    <string name="compare_cancel">キャンセル</string>
+    <string name="compare_close">閉じる</string>
+</resources>

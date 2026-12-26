@@ -27,6 +27,9 @@ internal class PdfReaderViewModel(context: Context, private val initialPage: Int
     }
     private val positions = PdfReadingPositionStore(File(app.filesDir, "pdf_reading_positions"))
     val search = PdfSearchController(app, viewModelScope)
+    val comparison = PdfComparisonController(viewModelScope) { uri ->
+        extractTextFromPdfUri(app, uri.toString())
+    }
     val bookmarks = PdfBookmarkController(app, viewModelScope)
     val page = mutableIntStateOf(initialPage ?: 0)
     val count = mutableIntStateOf(0)
