@@ -65,7 +65,14 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      // Robolectric resolves Android SDK JARs outside Gradle's mavenCentral().
+      // Use the canonical Maven Central HTTPS endpoint for these test-only downloads.
+      all { it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2") }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
