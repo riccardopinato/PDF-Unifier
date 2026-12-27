@@ -4,4 +4,6 @@
     <string name="ocr_export_saved">Testo salvato</string>
     <string name="ocr_export_prepare_failed">Impossibile preparare il testo per il salvataggio. Riprova.</string>
     <string name="ocr_export_failed">Impossibile salvare il testo. Riprova. Verifica la cartella scelta: potrebbe essere rimasto un file vuoto o incompleto.</string>
+    <string name="ocr_export_mismatch">Il testo salvato non corrisponde all’originale. Controlla il file scelto prima di utilizzarlo.</string>
+    <string name="ocr_export_unverified">Il testo è stato scritto, ma non è stato possibile verificarlo. Controlla il file scelto: potrebbe essere completo.</string>
 </resources>
