@@ -536,9 +536,14 @@ class PdfSyntheticReleaseQaTest {
     @Config(shadows = [PdfCleanupTrackingShadow::class])
     @Test fun ocrTextWritesExactUtf8ToEmptyDestination() = runBlocking {
         val bytes = ocrTextUtf8("Città, qualità\nSeconda riga: € 123")
-        fixtureAt(destination, byteArrayOf())
         val output = ByteArrayOutputStream()
         var outputOpens = 0
+        var inputOpens = 0
+        resolver.registerInputStreamSupplier(destination) {
+            inputOpens++
+            // Reopen the current provider bytes: empty at preflight, written at readback.
+            ByteArrayInputStream(output.toByteArray())
+        }
         resolver.registerOutputStreamSupplier(destination) {
             outputOpens++
             output
@@ -546,6 +551,7 @@ class PdfSyntheticReleaseQaTest {
         PdfCleanupTrackingShadow.deleted.clear()
         writeOcrTextDocument(context, destination, bytes)
         assertEquals(1, outputOpens)
+        assertEquals(2, inputOpens)
         assertArrayEquals(bytes, output.toByteArray())
         assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
     }
