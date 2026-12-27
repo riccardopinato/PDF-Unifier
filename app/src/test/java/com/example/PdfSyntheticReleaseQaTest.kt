@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -310,6 +311,49 @@ class PdfSyntheticReleaseQaTest {
         }
     }
 
+    @Test fun passwordProtectionUsesAes128AndPreservesTheSourceDocument() {
+        val password = "synthetic-only-password"
+        val bytes = pdf(withText = true)
+        val input = File.createTempFile("aes-source-", ".pdf", context.cacheDir)
+        val output = File.createTempFile("aes-output-", ".pdf", context.cacheDir)
+        try {
+            input.writeBytes(bytes)
+            lockPdf(input, output, password)
+            assertArrayEquals(bytes, input.readBytes())
+            val encryptedBytes = output.readBytes()
+            assertFalse(bytes.contentEquals(encryptedBytes))
+            for (invalidPassword in listOf("", "incorrect-fixture-password")) {
+                try {
+                    PDDocument.load(encryptedBytes, invalidPassword).use { }
+                    fail("Password-protected PDF must reject an incorrect password")
+                } catch (_: InvalidPasswordException) { }
+            }
+            PDDocument.load(encryptedBytes, password).use { encrypted ->
+                assertTrue(encrypted.isEncrypted)
+                val dictionary = checkNotNull(encrypted.encryption)
+                assertEquals(4, dictionary.version)
+                assertEquals(4, dictionary.revision)
+                assertEquals(128, dictionary.length)
+                assertEquals(COSName.AESV2, checkNotNull(dictionary.stdCryptFilterDictionary).cryptFilterMethod)
+                assertEquals(COSName.STD_CF, dictionary.streamFilterName)
+                assertEquals(COSName.STD_CF, dictionary.stringFilterName)
+                assertEquals(2, encrypted.numberOfPages)
+                assertEquals(0, encrypted.getPage(0).rotation)
+                assertEquals(90, encrypted.getPage(1).rotation)
+                assertTrue(encrypted.currentAccessPermission.canExtractContent())
+                assertEquals(
+                    listOf("1", "2"),
+                    Regex("Synthetic\\s+page\\s+(\\d+)")
+                        .findAll(extractBoundedPdfText(encrypted) {})
+                        .map { it.groupValues[1] }.toList()
+                )
+            }
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
+
     @Test fun protectedInputPreservesThePasswordErrorInsteadOfDisplayingText() = runBlocking {
         val password = "synthetic-only-password"
         val bytes = pdf(password = password, withText = true)
@@ -321,6 +365,16 @@ class PdfSyntheticReleaseQaTest {
         PDDocument.load(bytes, password).use {
             assertEquals(2, it.numberOfPages)
             assertTrue(it.isEncrypted)
+            // Legacy RC4-128 output must remain readable after correcting new exports.
+            assertEquals(2, checkNotNull(it.encryption).version)
+            assertEquals(3, checkNotNull(it.encryption).revision)
+            assertEquals(128, checkNotNull(it.encryption).length)
+            assertEquals(
+                listOf("1", "2"),
+                Regex("Synthetic\\s+page\\s+(\\d+)")
+                    .findAll(extractBoundedPdfText(it) {})
+                    .map { match -> match.groupValues[1] }.toList()
+            )
         }
     }
 

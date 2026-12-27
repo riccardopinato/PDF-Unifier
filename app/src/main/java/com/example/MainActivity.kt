@@ -2536,12 +2536,13 @@ fun ActionButtonsRow(
  * @param outputFile Il file PDF di destinazione cifrato.
  * @param password La password scelta dall'utente.
  */
-private fun lockPdf(inputFile: File, outputFile: File, password: String) {
+internal fun lockPdf(inputFile: File, outputFile: File, password: String) {
     val document = PDDocument.load(inputFile)
     try {
         val accessPermission = AccessPermission()
         val protectionPolicy = StandardProtectionPolicy(password, password, accessPermission)
-        protectionPolicy.encryptionKeyLength = 128 // Standard di sicurezza a 128-bit
+        protectionPolicy.encryptionKeyLength = 128
+        protectionPolicy.setPreferAES(true) // PDFBox 2.0.27.0 defaults to RC4 at 128 bits.
         document.protect(protectionPolicy)
         document.save(outputFile)
     } finally {
