@@ -1,6 +1,11 @@
 package com.example
 
 import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.FilterOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -47,5 +52,60 @@ class PdfOcrTextExportTest {
             try { store.read(token); fail("Expected invalid token") }
             catch (_: IllegalArgumentException) { }
         }
+    }
+
+    @Test fun textIsVerifiedOnlyAfterProviderOutputCloses() = runBlocking {
+        val bytes = ocrTextUtf8("Città e qualità — € 123\nSeconda riga")
+        val output = ByteArrayOutputStream()
+        var closed = false
+        writeVerifiedOcrText(bytes, {
+            object : FilterOutputStream(output) {
+                override fun close() { super.close(); closed = true }
+            }
+        }, {
+            assertTrue(closed)
+            ByteArrayInputStream(output.toByteArray())
+        })
+        assertArrayEquals(bytes, output.toByteArray())
+    }
+
+    @Test fun silentTailLossIsNotSuccess() = runBlocking {
+        val bytes = ocrTextUtf8("Testo sintetico".repeat(10))
+        val retained = ByteArrayOutputStream()
+        val sink = object : OutputStream() {
+            override fun write(b: Int) { if (retained.size() < bytes.size / 2) retained.write(b) }
+        }
+        try {
+            writeVerifiedOcrText(bytes, { sink }, { ByteArrayInputStream(retained.toByteArray()) })
+            fail("Silently truncated text must not be reported saved")
+        } catch (_: PdfCopyIntegrity.Mismatch) { }
+        assertEquals(bytes.size / 2, retained.size())
+    }
+
+    @Test fun sameLengthCorruptionAndExtraBytesAreRejected() = runBlocking {
+        val bytes = ocrTextUtf8("Testo sintetico")
+        for (transform in listOf<(ByteArray) -> ByteArray>(
+            { original -> original.copyOf().apply { this[0] = 0 } },
+            { original -> original + 0.toByte() }
+        )) {
+            val output = ByteArrayOutputStream()
+            try {
+                writeVerifiedOcrText(bytes, { output }, { ByteArrayInputStream(transform(output.toByteArray())) })
+                fail("Altered text must not be reported saved")
+            } catch (_: PdfCopyIntegrity.Mismatch) { }
+            assertArrayEquals(bytes, output.toByteArray())
+        }
+    }
+
+    @Test fun unreadableDestinationIsUnverifiedButMayContainCompleteBytes() = runBlocking {
+        val bytes = ocrTextUtf8("Testo sintetico")
+        val output = ByteArrayOutputStream()
+        try {
+            writeVerifiedOcrText(bytes, { output }, { throw IOException("Readback denied") })
+            fail("Unavailable readback must not be reported saved")
+        } catch (failure: OcrTextVerificationUnavailable) {
+            assertEquals("Readback denied", failure.cause?.message)
+        }
+        assertArrayEquals(bytes, output.toByteArray())
     }
 }

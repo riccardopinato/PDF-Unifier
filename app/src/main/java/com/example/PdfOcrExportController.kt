@@ -44,6 +44,10 @@ internal class PdfOcrExportController(context: Context, private val scope: Corou
                         writeOcrTextDocument(app, destination, bytes)
                         notice = PdfOcrExportNotice(++sequence, R.string.ocr_export_saved)
                     }
+                } catch (_: PdfCopyIntegrity.Mismatch) {
+                    reportFailure(R.string.ocr_export_mismatch)
+                } catch (_: OcrTextVerificationUnavailable) {
+                    reportFailure(R.string.ocr_export_unverified)
                 } catch (_: Exception) {
                     reportFailure()
                 } finally {
