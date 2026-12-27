@@ -89,6 +89,75 @@ class PdfSyntheticReleaseQaTest {
         resolver.registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
     }
 
+    @Test fun pageCountReadsOneBoundedSnapshotAndPreservesSource() = runBlocking {
+        val bytes = pdf(3, withText = true)
+        var opened = 0
+        var closed = 0
+        resolver.registerInputStreamSupplier(source) {
+            opened++
+            object : ByteArrayInputStream(bytes) {
+                override fun close() { closed++; super.close() }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        assertEquals(3, getPdfPageCount(context, source))
+        assertEquals(1, opened)
+        assertEquals(1, closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+        context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+    }
+
+    @Test fun pageCountCancellationClosesProviderAndRemovesPartialSnapshot() = runBlocking {
+        val detached = Job()
+        var closed = false
+        resolver.registerInputStreamSupplier(source) {
+            object : InputStream() {
+                override fun read(): Int = error("Expected bounded bulk reads")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    detached.cancel()
+                    b[off] = 37
+                    return 1
+                }
+                override fun close() { closed = true }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        try {
+            withContext(detached) { getPdfPageCount(context, source) }
+            fail("Expected cooperative cancellation")
+        } catch (_: CancellationException) { }
+        finally { detached.cancel() }
+        assertTrue(closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+    }
+
+    @Test fun stalledProviderReadFailsInsteadOfLoopingAndLeavesNoSnapshot() = runBlocking {
+        var reads = 0
+        var closed = false
+        resolver.registerInputStreamSupplier(source) {
+            object : InputStream() {
+                override fun read(): Int = error("Expected bounded bulk reads")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    // A second read would prove that the zero-progress guard
+                    // failed, without risking an indefinitely hanging test.
+                    check(++reads == 1) { "Unexpected retry after zero progress" }
+                    return 0
+                }
+                override fun close() { closed = true }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        try {
+            getPdfPageCount(context, source)
+            fail("Expected no-progress failure")
+        } catch (failure: IOException) {
+            assertEquals("PDF input read made no progress", failure.message)
+        }
+        assertEquals(1, reads)
+        assertTrue(closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+    }
+
     @Test fun splitRefusesEmptyPasswordProtectedPdfEvenIfAssemblyIsAllowed() = runBlocking {
         for (canAssemble in listOf(false, true)) {
             val bytes = ByteArrayOutputStream().use { output ->
