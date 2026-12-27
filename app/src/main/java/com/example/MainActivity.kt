@@ -2672,7 +2672,7 @@ internal suspend fun mergeMultiplePdfs(
     uris: List<Uri>,
     compress: Boolean,
     availableCacheBytes: () -> Long = { context.cacheDir.usableSpace },
-    publish: (Context, File, String) -> Uri = ::publishPdf
+    publish: suspend (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
     require(uris.size >= 2) { "Select at least two PDFs" }
     require(uris.size <= 100) { context.getString(R.string.pdf_input_limit) }
@@ -2793,7 +2793,7 @@ internal suspend fun splitPdf(
     fromPage: Int,
     toPage: Int,
     compress: Boolean,
-    publish: (Context, File, String) -> Uri = ::publishPdf
+    publish: suspend (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
     val coroutine = kotlinx.coroutines.currentCoroutineContext()
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
