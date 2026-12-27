@@ -2649,14 +2649,22 @@ private fun copyToClipboard(context: Context, text: String) {
 }
 
 internal suspend fun getPdfPageCount(context: Context, uri: Uri): Int = withContext(Dispatchers.IO) {
-    context.contentResolver.openInputStream(uri)?.use { inputStream ->
-        val document = PDDocument.load(inputStream)
-        try {
-            document.numberOfPages
-        } finally {
-            try { document.close() } catch (_: Exception) {}
+    // A split/tools preview is subject to the same input bound as the actual
+    // operation. Close the provider before invoking PDFBox and avoid its
+    // default unrestricted in-memory stream buffer.
+    val staged = stagePdf(context, uri)
+    try {
+        kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly(MAX_PDF_BYTES)
+            .setTempDir(context.cacheDir)
+        PDDocument.load(staged, memory).use { document ->
+            val count = document.numberOfPages
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            count
         }
-    } ?: 0
+    } finally {
+        staged.delete()
+    }
 }
 
 internal suspend fun mergeMultiplePdfs(

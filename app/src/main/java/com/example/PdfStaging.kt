@@ -23,6 +23,8 @@ internal suspend fun copyPdfBytes(input: InputStream, output: OutputStream, befo
         // A provider read can return after the caller cancelled the export.
         currentCoroutineContext().ensureActive()
         if (count < 0) break
+        // A broken provider must not spin indefinitely on a zero-byte read.
+        if (count == 0) throw IOException("PDF input read made no progress")
         total += count
         if (total > MAX_PDF_BYTES) throw IOException("PDF exceeds 256 MiB")
         beforeWrite(count)
