@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -86,6 +87,75 @@ class PdfSyntheticReleaseQaTest {
 
     private fun fixtureAt(uri: Uri, bytes: ByteArray) {
         resolver.registerInputStreamSupplier(uri) { ByteArrayInputStream(bytes) }
+    }
+
+    @Test fun pageCountReadsOneBoundedSnapshotAndPreservesSource() = runBlocking {
+        val bytes = pdf(3, withText = true)
+        var opened = 0
+        var closed = 0
+        resolver.registerInputStreamSupplier(source) {
+            opened++
+            object : ByteArrayInputStream(bytes) {
+                override fun close() { closed++; super.close() }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        assertEquals(3, getPdfPageCount(context, source))
+        assertEquals(1, opened)
+        assertEquals(1, closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+        context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+    }
+
+    @Test fun pageCountCancellationClosesProviderAndRemovesPartialSnapshot() = runBlocking {
+        val detached = Job()
+        var closed = false
+        resolver.registerInputStreamSupplier(source) {
+            object : InputStream() {
+                override fun read(): Int = error("Expected bounded bulk reads")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    detached.cancel()
+                    b[off] = 37
+                    return 1
+                }
+                override fun close() { closed = true }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        try {
+            withContext(detached) { getPdfPageCount(context, source) }
+            fail("Expected cooperative cancellation")
+        } catch (_: CancellationException) { }
+        finally { detached.cancel() }
+        assertTrue(closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+    }
+
+    @Test fun stalledProviderReadFailsInsteadOfLoopingAndLeavesNoSnapshot() = runBlocking {
+        var reads = 0
+        var closed = false
+        resolver.registerInputStreamSupplier(source) {
+            object : InputStream() {
+                override fun read(): Int = error("Expected bounded bulk reads")
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    // A second read would prove that the zero-progress guard
+                    // failed, without risking an indefinitely hanging test.
+                    check(++reads == 1) { "Unexpected retry after zero progress" }
+                    return 0
+                }
+                override fun close() { closed = true }
+            }
+        }
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        try {
+            getPdfPageCount(context, source)
+            fail("Expected no-progress failure")
+        } catch (failure: IOException) {
+            assertEquals("PDF input read made no progress", failure.message)
+        }
+        assertEquals(1, reads)
+        assertTrue(closed)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
     }
 
     @Test fun splitRefusesEmptyPasswordProtectedPdfEvenIfAssemblyIsAllowed() = runBlocking {
@@ -310,6 +380,49 @@ class PdfSyntheticReleaseQaTest {
         }
     }
 
+    @Test fun passwordProtectionUsesAes128AndPreservesTheSourceDocument() {
+        val password = "synthetic-only-password"
+        val bytes = pdf(withText = true)
+        val input = File.createTempFile("aes-source-", ".pdf", context.cacheDir)
+        val output = File.createTempFile("aes-output-", ".pdf", context.cacheDir)
+        try {
+            input.writeBytes(bytes)
+            lockPdf(input, output, password)
+            assertArrayEquals(bytes, input.readBytes())
+            val encryptedBytes = output.readBytes()
+            assertFalse(bytes.contentEquals(encryptedBytes))
+            for (invalidPassword in listOf("", "incorrect-fixture-password")) {
+                try {
+                    PDDocument.load(encryptedBytes, invalidPassword).use { }
+                    fail("Password-protected PDF must reject an incorrect password")
+                } catch (_: InvalidPasswordException) { }
+            }
+            PDDocument.load(encryptedBytes, password).use { encrypted ->
+                assertTrue(encrypted.isEncrypted)
+                val dictionary = checkNotNull(encrypted.encryption)
+                assertEquals(4, dictionary.version)
+                assertEquals(4, dictionary.revision)
+                assertEquals(128, dictionary.length)
+                assertEquals(COSName.AESV2, checkNotNull(dictionary.stdCryptFilterDictionary).cryptFilterMethod)
+                assertEquals(COSName.STD_CF, dictionary.streamFilterName)
+                assertEquals(COSName.STD_CF, dictionary.stringFilterName)
+                assertEquals(2, encrypted.numberOfPages)
+                assertEquals(0, encrypted.getPage(0).rotation)
+                assertEquals(90, encrypted.getPage(1).rotation)
+                assertTrue(encrypted.currentAccessPermission.canExtractContent())
+                assertEquals(
+                    listOf("1", "2"),
+                    Regex("Synthetic\\s+page\\s+(\\d+)")
+                        .findAll(extractBoundedPdfText(encrypted) {})
+                        .map { it.groupValues[1] }.toList()
+                )
+            }
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
+
     @Test fun protectedInputPreservesThePasswordErrorInsteadOfDisplayingText() = runBlocking {
         val password = "synthetic-only-password"
         val bytes = pdf(password = password, withText = true)
@@ -321,6 +434,16 @@ class PdfSyntheticReleaseQaTest {
         PDDocument.load(bytes, password).use {
             assertEquals(2, it.numberOfPages)
             assertTrue(it.isEncrypted)
+            // Legacy RC4-128 output must remain readable after correcting new exports.
+            assertEquals(2, checkNotNull(it.encryption).version)
+            assertEquals(3, checkNotNull(it.encryption).revision)
+            assertEquals(128, checkNotNull(it.encryption).length)
+            assertEquals(
+                listOf("1", "2"),
+                Regex("Synthetic\\s+page\\s+(\\d+)")
+                    .findAll(extractBoundedPdfText(it) {})
+                    .map { match -> match.groupValues[1] }.toList()
+            )
         }
     }
 
@@ -536,9 +659,14 @@ class PdfSyntheticReleaseQaTest {
     @Config(shadows = [PdfCleanupTrackingShadow::class])
     @Test fun ocrTextWritesExactUtf8ToEmptyDestination() = runBlocking {
         val bytes = ocrTextUtf8("Città, qualità\nSeconda riga: € 123")
-        fixtureAt(destination, byteArrayOf())
         val output = ByteArrayOutputStream()
         var outputOpens = 0
+        var inputOpens = 0
+        resolver.registerInputStreamSupplier(destination) {
+            inputOpens++
+            // Reopen the current provider bytes: empty at preflight, written at readback.
+            ByteArrayInputStream(output.toByteArray())
+        }
         resolver.registerOutputStreamSupplier(destination) {
             outputOpens++
             output
@@ -546,6 +674,7 @@ class PdfSyntheticReleaseQaTest {
         PdfCleanupTrackingShadow.deleted.clear()
         writeOcrTextDocument(context, destination, bytes)
         assertEquals(1, outputOpens)
+        assertEquals(2, inputOpens)
         assertArrayEquals(bytes, output.toByteArray())
         assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
     }

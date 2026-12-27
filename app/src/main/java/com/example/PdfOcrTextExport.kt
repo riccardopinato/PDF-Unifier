@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -9,6 +10,9 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
 import java.util.UUID
 
 internal fun ocrTextFileName(name: String, page: Int): String {
@@ -71,6 +75,36 @@ internal class PdfOcrTextExportStore(private val directory: File) {
     }
 }
 
+/** A completed write may be retained by the provider even if readback is unavailable. */
+internal class OcrTextVerificationUnavailable(cause: Exception) : IOException(cause)
+
+/** Verify the exact UTF-8 snapshot after the provider's output stream has closed. */
+internal suspend fun writeVerifiedOcrText(
+    bytes: ByteArray,
+    openOutput: () -> OutputStream,
+    openReadback: () -> InputStream
+) {
+    require(bytes.isNotEmpty() && bytes.size <= 200_000)
+    val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+    val context = currentCoroutineContext()
+    context.ensureActive()
+    openOutput().use { output ->
+        output.write(bytes)
+        output.flush()
+    }
+    try {
+        openReadback().use { actual ->
+            PdfCopyIntegrity.verify(actual, bytes.size.toLong(), digest) { context.ensureActive() }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (mismatch: PdfCopyIntegrity.Mismatch) {
+        throw mismatch
+    } catch (failure: Exception) {
+        throw OcrTextVerificationUnavailable(failure)
+    }
+}
+
 /** destination must be the URI just returned by CreateDocument("text/plain"). */
 internal suspend fun writeOcrTextDocument(context: Context, destination: Uri, bytes: ByteArray) =
     withContext(Dispatchers.IO) {
@@ -84,8 +118,14 @@ internal suspend fun writeOcrTextDocument(context: Context, destination: Uri, by
             if (current.read() != -1) throw IOException("Text destination is not empty")
         }
         currentCoroutineContext().ensureActive()
-        val output = resolver.openOutputStream(destination, "wt")
-            ?: throw IOException("Unable to open text destination")
-        output.use { it.write(bytes); it.flush() }
+        writeVerifiedOcrText(bytes,
+            openOutput = {
+                resolver.openOutputStream(destination, "wt")
+                    ?: throw IOException("Unable to open text destination")
+            },
+            openReadback = {
+                resolver.openInputStream(destination)
+                    ?: throw IOException("Unable to verify text destination")
+            })
         // Do not delete external documents on failure: provider behavior can vary.
     }
