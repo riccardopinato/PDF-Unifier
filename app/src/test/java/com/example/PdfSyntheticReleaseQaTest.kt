@@ -9,6 +9,8 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.BaseColumns
+import android.provider.MediaStore
 import android.provider.DocumentsContract
 import androidx.test.core.app.ApplicationProvider
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -22,6 +24,7 @@ import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
@@ -796,6 +799,298 @@ class PdfSyntheticReleaseQaTest {
         catch (_: CancellationException) { }
         assertArrayEquals(bytes, output.toByteArray())
         assertTrue(PdfCleanupTrackingShadow.deleted.isEmpty())
+    }
+
+    /** These fixtures exercise the generated output transaction, not PDF syntax. */
+    private class PendingMediaRecorder(private val row: Uri, private val onCommit: () -> Unit = {}) : ContentProvider() {
+        var inserts = 0
+        var commits = 0
+        val deleted = mutableListOf<Uri>()
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String = "application/pdf"
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+            selectionArgs: Array<out String>?, sortOrder: String?): Cursor? = null
+        override fun insert(uri: Uri, values: ContentValues?): Uri {
+            assertEquals(MediaStore.Files.getContentUri("external"), uri)
+            assertEquals(1, requireNotNull(values).getAsInteger(MediaStore.MediaColumns.IS_PENDING).toInt())
+            inserts++
+            return row
+        }
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int {
+            assertEquals(row, uri)
+            assertEquals(0, requireNotNull(values).getAsInteger(MediaStore.MediaColumns.IS_PENDING).toInt())
+            commits++
+            onCommit()
+            return 1
+        }
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+            assertEquals(row, uri)
+            deleted.add(uri)
+            return 1
+        }
+    }
+
+    @Test fun cancelledGeneratedOutputWriteDoesNotPublishAndDeletesOnlyPendingRow() = runBlocking {
+        val bytes = ByteArray(150_000) { (it % 253).toByte() }
+        val generated = File.createTempFile("publish_test_", ".pdf", context.cacheDir).apply { writeBytes(bytes) }
+        val row = Uri.parse("content://media/external/file/98765")
+        val provider = PendingMediaRecorder(row)
+        val detached = Job()
+        val written = ByteArrayOutputStream()
+        var closed = false
+        var readbackOpened = false
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        resolver.registerOutputStream(row, object : OutputStream() {
+            override fun write(b: Int) = error("Expected bounded bulk writes")
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                written.write(b, off, len)
+                detached.cancel()
+            }
+            override fun close() { closed = true }
+        })
+        resolver.registerInputStreamSupplier(row) {
+            readbackOpened = true
+            ByteArrayInputStream(written.toByteArray())
+        }
+        try {
+            try {
+                withContext(Dispatchers.IO + detached) { publishPdf(context, generated, "Generated.pdf") }
+                fail("Cancellation during write must propagate")
+            } catch (_: CancellationException) { }
+            assertEquals(1, provider.inserts)
+            assertEquals(0, provider.commits)
+            assertEquals(listOf(row), provider.deleted)
+            assertEquals(64 * 1024, written.size())
+            assertTrue(closed)
+            assertFalse(readbackOpened)
+            assertArrayEquals(bytes, generated.readBytes())
+        } finally {
+            detached.cancel()
+            generated.delete()
+        }
+    }
+
+    @Test fun cancelledGeneratedOutputReadbackDoesNotClearPendingAndClosesStreams() = runBlocking {
+        val bytes = ByteArray(150_000) { (it % 251).toByte() }
+        val generated = File.createTempFile("publish_test_", ".pdf", context.cacheDir).apply { writeBytes(bytes) }
+        val row = Uri.parse("content://media/external/file/98766")
+        val provider = PendingMediaRecorder(row)
+        val detached = Job()
+        val written = ByteArrayOutputStream()
+        var outputClosed = false
+        var readbackClosed = false
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        resolver.registerOutputStream(row, object : java.io.FilterOutputStream(written) {
+            override fun write(b: ByteArray, off: Int, len: Int) = written.write(b, off, len)
+            override fun close() { super.close(); outputClosed = true }
+        })
+        resolver.registerInputStreamSupplier(row) {
+            assertTrue(outputClosed)
+            object : ByteArrayInputStream(written.toByteArray()) {
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    val count = super.read(b, off, len)
+                    detached.cancel()
+                    return count
+                }
+                override fun close() { readbackClosed = true; super.close() }
+            }
+        }
+        try {
+            try {
+                withContext(Dispatchers.IO + detached) { publishPdf(context, generated, "Generated.pdf") }
+                fail("Cancellation during verification must propagate")
+            } catch (_: CancellationException) { }
+            assertEquals(1, provider.inserts)
+            assertEquals(0, provider.commits)
+            assertEquals(listOf(row), provider.deleted)
+            assertTrue(outputClosed)
+            assertTrue(readbackClosed)
+            assertArrayEquals(bytes, written.toByteArray())
+            assertArrayEquals(bytes, generated.readBytes())
+        } finally {
+            detached.cancel()
+            generated.delete()
+        }
+    }
+
+    @Test fun generatedOutputCommitsOnlyAfterVerifiedReadback() = runBlocking {
+        val bytes = pdf(3)
+        val generated = File.createTempFile("publish_test_", ".pdf", context.cacheDir).apply { writeBytes(bytes) }
+        val row = Uri.parse("content://media/external/file/98767")
+        val written = ByteArrayOutputStream()
+        var readbackClosed = false
+        val provider = PendingMediaRecorder(row) { assertTrue(readbackClosed) }
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        resolver.registerOutputStream(row, written)
+        resolver.registerInputStreamSupplier(row) {
+            object : ByteArrayInputStream(written.toByteArray()) {
+                override fun close() { readbackClosed = true; super.close() }
+            }
+        }
+        try {
+            assertEquals(row, withContext(Dispatchers.IO) { publishPdf(context, generated, "Generated.pdf") })
+            assertEquals(1, provider.inserts)
+            assertEquals(1, provider.commits)
+            assertTrue(provider.deleted.isEmpty())
+            assertArrayEquals(bytes, written.toByteArray())
+            assertArrayEquals(bytes, generated.readBytes())
+        } finally { generated.delete() }
+    }
+
+    @Test fun cancellationAtSuccessfulPendingCommitPreservesVerifiedDocument() = runBlocking {
+        val bytes = pdf(2)
+        val generated = File.createTempFile("publish_test_", ".pdf", context.cacheDir).apply { writeBytes(bytes) }
+        val row = Uri.parse("content://media/external/file/98768")
+        val detached = Job()
+        val written = ByteArrayOutputStream()
+        val provider = PendingMediaRecorder(row) { detached.cancel() }
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        resolver.registerOutputStream(row, written)
+        resolver.registerInputStreamSupplier(row) { ByteArrayInputStream(written.toByteArray()) }
+        try {
+            try {
+                withContext(Dispatchers.IO + detached) { publishPdf(context, generated, "Generated.pdf") }
+                fail("Cancellation must propagate across the caller boundary")
+            } catch (_: CancellationException) { }
+            assertEquals(1, provider.inserts)
+            assertEquals(1, provider.commits)
+            assertTrue(provider.deleted.isEmpty())
+            assertArrayEquals(bytes, written.toByteArray())
+            assertArrayEquals(bytes, generated.readBytes())
+        } finally {
+            detached.cancel()
+            generated.delete()
+        }
+    }
+
+    /** A provider may mutate its row before the caller observes an update failure. */
+    private class AmbiguousMediaRecorder(
+        val row: Uri,
+        private val ownerPackage: String,
+        private val commitBeforeFailure: Boolean = false,
+        private val returnZero: Boolean = false,
+        private val queryAvailable: Boolean = true,
+        private val publishBeforeConditionalDelete: Boolean = false
+    ) : ContentProvider() {
+        var pending = true
+        var queries = 0
+        var deleteRequests = 0
+        var deletions = 0
+        override fun onCreate() = true
+        override fun getType(uri: Uri): String = "application/pdf"
+        override fun insert(uri: Uri, values: ContentValues?): Uri {
+            assertEquals(1, requireNotNull(values).getAsInteger(MediaStore.MediaColumns.IS_PENDING).toInt())
+            return row
+        }
+        override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int {
+            assertEquals(row, uri)
+            assertEquals(0, requireNotNull(values).getAsInteger(MediaStore.MediaColumns.IS_PENDING).toInt())
+            if (commitBeforeFailure) pending = false
+            if (returnZero) return 0
+            throw IOException("synthetic ambiguous publication")
+        }
+        override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+            selectionArgs: Array<out String>?, sortOrder: String?): Cursor? {
+            assertEquals(row, uri)
+            queries++
+            if (!queryAvailable) return null
+            val columns = arrayOf(BaseColumns._ID, MediaStore.MediaColumns.IS_PENDING,
+                MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
+            assertEquals(columns.toList(), projection?.toList())
+            return MatrixCursor(columns).apply {
+                addRow(arrayOf(requireNotNull(row.lastPathSegment).toLong(), if (pending) 1 else 0, ownerPackage))
+            }
+        }
+        override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+            assertEquals(row, uri)
+            deleteRequests++
+            assertEquals("${BaseColumns._ID} = ? AND ${MediaStore.MediaColumns.IS_PENDING} = ? AND ${MediaStore.MediaColumns.OWNER_PACKAGE_NAME} = ?", selection)
+            assertEquals(listOf(row.lastPathSegment, "1", ownerPackage), selectionArgs?.toList())
+            if (publishBeforeConditionalDelete) pending = false
+            if (!pending) return 0
+            deletions++
+            return 1
+        }
+    }
+
+    private suspend fun ambiguousPublicationFailure(provider: AmbiguousMediaRecorder): IOException {
+        val bytes = pdf(2)
+        val generated = File.createTempFile("publish_test_", ".pdf", context.cacheDir).apply { writeBytes(bytes) }
+        val written = ByteArrayOutputStream()
+        ShadowContentResolver.registerProviderInternal("media", provider)
+        resolver.registerOutputStream(provider.row, written)
+        resolver.registerInputStreamSupplier(provider.row) { ByteArrayInputStream(written.toByteArray()) }
+        var original: IOException? = null
+        try {
+            try {
+                withContext(Dispatchers.IO) {
+                    try {
+                        publishPdf(context, generated, "Generated.pdf")
+                    } catch (failure: IOException) {
+                        original = failure
+                        throw failure
+                    }
+                }
+                throw AssertionError("Ambiguous update must not report success")
+            } catch (failure: IOException) {
+                assertArrayEquals(bytes, written.toByteArray())
+                assertArrayEquals(bytes, generated.readBytes())
+                // Coroutines debug stacktrace recovery may copy an IOException
+                // across withContext. Its suppressed cleanup evidence stays on
+                // the original cause, not the recovered wrapper.
+                val recorded = requireNotNull(original)
+                assertEquals(recorded.message, failure.message)
+                assertTrue(generateSequence<Throwable>(failure) { it.cause }
+                    .take(16).any { it === recorded })
+                return recorded
+            }
+        } finally { generated.delete() }
+    }
+
+    @Test fun ambiguousCommitThenThrowPreservesAlreadyPublishedVerifiedRow() = runBlocking {
+        val provider = AmbiguousMediaRecorder(Uri.parse("content://media/external/file/98769"),
+            context.packageName, commitBeforeFailure = true)
+        val failure = ambiguousPublicationFailure(provider)
+        assertEquals("synthetic ambiguous publication", failure.message)
+        assertFalse(provider.pending)
+        assertEquals(1, provider.queries)
+        assertEquals(0, provider.deleteRequests)
+        assertEquals(0, provider.deletions)
+        assertTrue(failure.suppressed.any { it.message?.contains("output retained") == true })
+    }
+
+    @Test fun ambiguousCommitCountZeroDeletesOnlyPositivelyConfirmedOwnedPendingRow() = runBlocking {
+        val provider = AmbiguousMediaRecorder(Uri.parse("content://media/external/file/98770"),
+            context.packageName, returnZero = true)
+        val failure = ambiguousPublicationFailure(provider)
+        assertEquals("Unable to publish the PDF", failure.message)
+        assertEquals(1, provider.queries)
+        assertEquals(1, provider.deleteRequests)
+        assertEquals(1, provider.deletions)
+        assertTrue(failure.suppressed.isEmpty())
+    }
+
+    @Test fun ambiguousCommitWithUnavailableQueryRetainsRowWithoutDeleteAttempt() = runBlocking {
+        val provider = AmbiguousMediaRecorder(Uri.parse("content://media/external/file/98771"),
+            context.packageName, queryAvailable = false)
+        val failure = ambiguousPublicationFailure(provider)
+        assertEquals("synthetic ambiguous publication", failure.message)
+        assertEquals(1, provider.queries)
+        assertEquals(0, provider.deleteRequests)
+        assertEquals(0, provider.deletions)
+        assertTrue(failure.suppressed.any { it.message?.contains("output retained") == true })
+    }
+
+    @Test fun ambiguousCommitConditionalDeleteCannotRemoveRowPublishedAfterQuery() = runBlocking {
+        val provider = AmbiguousMediaRecorder(Uri.parse("content://media/external/file/98772"),
+            context.packageName, publishBeforeConditionalDelete = true)
+        val failure = ambiguousPublicationFailure(provider)
+        assertEquals("synthetic ambiguous publication", failure.message)
+        assertFalse(provider.pending)
+        assertEquals(1, provider.queries)
+        assertEquals(1, provider.deleteRequests)
+        assertEquals(0, provider.deletions)
+        assertTrue(failure.suppressed.any { it.message?.contains("Unable to remove pending PDF") == true })
     }
 
     private class DeleteRecorder(private val cancelMetadata: Boolean = false) : ContentProvider() {
