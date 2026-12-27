@@ -1020,14 +1020,29 @@ class PdfSyntheticReleaseQaTest {
         ShadowContentResolver.registerProviderInternal("media", provider)
         resolver.registerOutputStream(provider.row, written)
         resolver.registerInputStreamSupplier(provider.row) { ByteArrayInputStream(written.toByteArray()) }
+        var original: IOException? = null
         try {
             try {
-                withContext(Dispatchers.IO) { publishPdf(context, generated, "Generated.pdf") }
+                withContext(Dispatchers.IO) {
+                    try {
+                        publishPdf(context, generated, "Generated.pdf")
+                    } catch (failure: IOException) {
+                        original = failure
+                        throw failure
+                    }
+                }
                 throw AssertionError("Ambiguous update must not report success")
             } catch (failure: IOException) {
                 assertArrayEquals(bytes, written.toByteArray())
                 assertArrayEquals(bytes, generated.readBytes())
-                return failure
+                // Coroutines debug stacktrace recovery may copy an IOException
+                // across withContext. Its suppressed cleanup evidence stays on
+                // the original cause, not the recovered wrapper.
+                val recorded = requireNotNull(original)
+                assertEquals(recorded.message, failure.message)
+                assertTrue(generateSequence<Throwable>(failure) { it.cause }
+                    .take(16).any { it === recorded })
+                return recorded
             }
         } finally { generated.delete() }
     }
