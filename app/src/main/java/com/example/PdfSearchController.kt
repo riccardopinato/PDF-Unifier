@@ -42,24 +42,32 @@ internal class PdfSearchController(context: Context, private val scope: Coroutin
         ui = ui.copy(running = false)
     }
 
-    fun submit() {
+    val canTryTypos: Boolean
+        get() = !ui.running && ui.errorResource == null &&
+            ui.result?.let { it.hasText && it.hits.isEmpty() && !it.approximate } == true &&
+            canSearchPdfTypos(ui.query)
+
+    fun submit(tryTypos: Boolean = false) {
         val uri = source ?: return
         val term = ui.query.trim()
-        if (term.isEmpty() || ui.running) return
+        if (term.isEmpty() || ui.running || (tryTypos && !canTryTypos)) return
         cancel()
         val requestVersion = version
         ui = PdfSearchUi(query = ui.query, running = true)
         job = scope.launch {
             try {
                 // Wait for a cancelled PDFBox operation to release its document first.
-                val result = mutex.withLock { searchPdfText(app, uri, term) }
+                val result = mutex.withLock { searchPdfText(app, uri, term, tryTypos) }
                 if (requestVersion == version) ui = ui.copy(running = false, result = result)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 if (requestVersion == version) ui = ui.copy(running = false,
-                    errorResource = if (failure is PdfSearchPageTooComplex)
-                        R.string.search_too_complex else R.string.search_error)
+                    errorResource = when (failure) {
+                        is PdfSearchPageTooComplex -> R.string.search_too_complex
+                        is PdfApproximateSearchLimit -> R.string.search_typos_limit
+                        else -> R.string.search_error
+                    })
             }
         }
     }

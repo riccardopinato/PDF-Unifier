@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_try_typos">Probar grafías similares</string>
+    <string name="search_typos_explanation">Solo posibles variantes ortográficas, no coincidencias exactas. Un cambio en una sola palabra latina.</string>
+    <string name="search_typos_summary">Posibles coincidencias: %1$d · páginas: %2$d</string>
+    <string name="search_typos_selected">Página %1$d · posibles coincidencias: %2$d</string>
+    <string name="search_typos_limit">Texto demasiado largo para variantes ortográficas. Usa la búsqueda exacta.</string>
+</resources>

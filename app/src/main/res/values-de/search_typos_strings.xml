@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_try_typos">Ähnliche Schreibweisen suchen</string>
+    <string name="search_typos_explanation">Nur mögliche Schreibvarianten, keine exakten Treffer. Eine Änderung in einem einzelnen lateinischen Wort.</string>
+    <string name="search_typos_summary">Mögliche Treffer: %1$d · Seiten: %2$d</string>
+    <string name="search_typos_selected">Seite %1$d · mögliche Treffer: %2$d</string>
+    <string name="search_typos_limit">Text zu lang für Schreibvarianten. Verwende die exakte Suche.</string>
+</resources>

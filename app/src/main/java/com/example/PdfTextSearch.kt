@@ -19,7 +19,7 @@ internal const val SEARCH_PAGE_LIMIT = 500
 internal data class PdfSearchHit(val page: Int, val occurrences: Int)
 internal data class PdfSearchResult(
     val hits: List<PdfSearchHit>, val scannedPages: Int, val totalPages: Int,
-    val hasText: Boolean
+    val hasText: Boolean, val approximate: Boolean = false
 ) {
     val occurrences: Int get() = hits.sumOf { it.occurrences }
     val limited: Boolean get() = scannedPages < totalPages
@@ -42,11 +42,15 @@ internal fun countPdfMatches(text: String, query: String): Int {
 private class SearchPageLimitReached : RuntimeException()
 internal class PdfSearchPageTooComplex : RuntimeException()
 
-internal suspend fun searchPdfText(context: Context, uri: Uri, query: String): PdfSearchResult =
+internal suspend fun searchPdfText(
+    context: Context, uri: Uri, query: String, tryTypos: Boolean = false
+): PdfSearchResult =
     withContext(Dispatchers.IO) {
         val term = query.trim()
         require(term.isNotEmpty() && term.length <= 120)
+        require(!tryTypos || canSearchPdfTypos(term))
         val coroutine = currentCoroutineContext()
+        val approximateMatcher = if (tryTypos) PdfApproximateMatcher(term) { coroutine.ensureActive() } else null
         // A separate snapshot keeps search independent of the renderer lifecycle.
         val file = stagePdf(context, uri)
         try {
@@ -59,6 +63,7 @@ internal suspend fun searchPdfText(context: Context, uri: Uri, query: String): P
                 require(total > 0)
                 val scanned = minOf(total, SEARCH_PAGE_LIMIT)
                 val hits = mutableListOf<PdfSearchHit>()
+                val approximateHits = mutableListOf<PdfSearchHit>()
                 val buffer = StringBuilder()
                 var hasText = false
                 val writer = object : Writer() {
@@ -93,6 +98,12 @@ internal suspend fun searchPdfText(context: Context, uri: Uri, query: String): P
                         if (text.isNotBlank()) hasText = true
                         val matches = countPdfMatches(text, term)
                         if (matches > 0) hits.add(PdfSearchHit(currentPageNo - 1, matches))
+                        // A literal result always has precedence even when the file
+                        // changed since the preceding exact search. Never mix groups.
+                        if (hits.isEmpty() && approximateMatcher != null) {
+                            val similar = approximateMatcher.count(text)
+                            if (similar > 0) approximateHits.add(PdfSearchHit(currentPageNo - 1, similar))
+                        }
                         buffer.setLength(0)
                         super.endPage(page)
                     }
@@ -102,7 +113,11 @@ internal suspend fun searchPdfText(context: Context, uri: Uri, query: String): P
                 try { stripper.writeText(document, writer) }
                 catch (_: SearchPageLimitReached) { /* The UI explicitly labels partial results. */ }
                 coroutine.ensureActive()
-                PdfSearchResult(hits.toList(), scanned, total, hasText)
+                val useApproximate = tryTypos && hits.isEmpty()
+                PdfSearchResult(
+                    (if (useApproximate) approximateHits else hits).toList(),
+                    scanned, total, hasText, approximate = useApproximate
+                )
             }
         } finally {
             file.delete()

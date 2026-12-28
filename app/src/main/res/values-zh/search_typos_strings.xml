@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_try_typos">尝试相近拼写</string>
+    <string name="search_typos_explanation">仅显示可能的拼写变体，并非完全匹配。仅对一个拉丁字母单词进行一处修改。</string>
+    <string name="search_typos_summary">可能匹配：%1$d 项 · 页数：%2$d</string>
+    <string name="search_typos_selected">第 %1$d 页 · 可能匹配：%2$d 项</string>
+    <string name="search_typos_limit">文本过长，无法搜索拼写变体。请使用精确搜索。</string>
+</resources>

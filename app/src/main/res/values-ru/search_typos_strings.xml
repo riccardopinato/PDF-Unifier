@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_try_typos">Попробовать похожие написания</string>
+    <string name="search_typos_explanation">Только возможные варианты написания, не точные совпадения. Одно изменение в одном слове латиницей.</string>
+    <string name="search_typos_summary">Возможные совпадения: %1$d · страниц: %2$d</string>
+    <string name="search_typos_selected">Страница %1$d · возможных совпадений: %2$d</string>
+    <string name="search_typos_limit">Текст слишком длинный для вариантов написания. Используйте точный поиск.</string>
+</resources>

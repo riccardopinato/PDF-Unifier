@@ -39,11 +39,21 @@ internal fun PdfSearchPanel(controller: PdfSearchController, onPage: (Int) -> Un
         }
         state.errorResource?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
         state.result?.let { result ->
+            if (result.approximate) {
+                Text(stringResource(R.string.search_typos_explanation),
+                    style = MaterialTheme.typography.bodySmall)
+            }
             Text(when {
                 !result.hasText -> stringResource(R.string.search_no_text)
                 result.hits.isEmpty() -> stringResource(R.string.search_none)
+                result.approximate -> stringResource(R.string.search_typos_summary, result.occurrences, result.hits.size)
                 else -> stringResource(R.string.search_summary, result.occurrences, result.hits.size)
             }, style = MaterialTheme.typography.bodySmall)
+            if (controller.canTryTypos) {
+                TextButton(onClick = { keyboard?.hide(); controller.submit(tryTypos = true) }) {
+                    Text(stringResource(R.string.search_try_typos))
+                }
+            }
             if (result.limited) Text(stringResource(R.string.search_partial, result.scannedPages, result.totalPages),
                 style = MaterialTheme.typography.bodySmall)
             if (result.hits.isNotEmpty()) {
@@ -56,7 +66,7 @@ internal fun PdfSearchPanel(controller: PdfSearchController, onPage: (Int) -> Un
                     }) { Text(stringResource(if (state.selected < 0) R.string.search_first else R.string.search_next)) }
                 }
                 result.hits.getOrNull(state.selected)?.let { hit ->
-                    Text(stringResource(R.string.search_selected, hit.page + 1, hit.occurrences),
+                    Text(stringResource(if (result.approximate) R.string.search_typos_selected else R.string.search_selected, hit.page + 1, hit.occurrences),
                         style = MaterialTheme.typography.bodySmall)
                 }
             }

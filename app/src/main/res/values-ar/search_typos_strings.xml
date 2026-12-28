@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_try_typos">جرّب تهجئات مشابهة</string>
+    <string name="search_typos_explanation">تهجئات محتملة فقط، وليست مطابقات تامة. تعديل واحد في كلمة لاتينية واحدة.</string>
+    <string name="search_typos_summary">مطابقات محتملة: %1$d · الصفحات: %2$d</string>
+    <string name="search_typos_selected">الصفحة %1$d · مطابقات محتملة: %2$d</string>
+    <string name="search_typos_limit">النص طويل جدًا للبحث عن تهجئات بديلة. استخدم البحث الدقيق.</string>
+</resources>

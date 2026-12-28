@@ -73,4 +73,27 @@ class PdfSearchDeviceTest {
             assertTrue(result.hits.isEmpty())
         } finally { file.delete() }
     }
+    @Test fun explicitApproximateFallbackIsSeparatedFromExactResults() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val file = createPdf(app, listOf("Padoba Padoav", null, "Padov", "Padoux"))
+        try {
+            val ordinary = searchPdfText(app, Uri.fromFile(file), "Padova")
+            assertFalse(ordinary.approximate)
+            assertTrue(ordinary.hits.isEmpty())
+            val fallback = searchPdfText(app, Uri.fromFile(file), "Padova", tryTypos = true)
+            assertTrue(fallback.approximate)
+            assertEquals(listOf(PdfSearchHit(0, 2), PdfSearchHit(2, 1)), fallback.hits)
+        } finally { file.delete() }
+    }
+
+    @Test fun aLiteralHitDiscardsEarlierApproximateCandidates() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val file = createPdf(app, listOf("Padoba", "Padova"))
+        try {
+            val result = searchPdfText(app, Uri.fromFile(file), "Padova", tryTypos = true)
+            assertFalse(result.approximate)
+            assertEquals(listOf(PdfSearchHit(1, 1)), result.hits)
+        } finally { file.delete() }
+    }
+
 }

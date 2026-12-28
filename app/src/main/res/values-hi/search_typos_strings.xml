@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_try_typos">मिलती-जुलती वर्तनी आज़माएँ</string>
+    <string name="search_typos_explanation">केवल संभावित वर्तनी रूप, सटीक मिलान नहीं। एक लैटिन शब्द में केवल एक बदलाव।</string>
+    <string name="search_typos_summary">संभावित मिलान: %1$d · पृष्ठ: %2$d</string>
+    <string name="search_typos_selected">पृष्ठ %1$d · संभावित मिलान: %2$d</string>
+    <string name="search_typos_limit">वर्तनी के रूप खोजने के लिए टेक्स्ट बहुत लंबा है। सटीक खोज का उपयोग करें।</string>
+</resources>
