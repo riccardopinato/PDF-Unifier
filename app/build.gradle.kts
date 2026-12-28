@@ -1,4 +1,20 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.security.MessageDigest
+import java.util.Comparator
+import java.util.HexFormat
+import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.MapProperty
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 
 plugins {
   alias(libs.plugins.android.application)
@@ -15,6 +31,92 @@ if (factoryUnsignedQaBundle) {
   require(listOf("KEYSTORE_PATH", "STORE_PASSWORD", "KEY_PASSWORD").none { System.getenv(it) != null }) {
     "Unsigned QA must not run with a configured release signer"
   }
+}
+
+// Robolectric 4.16.1's existing API 28/34/35 preinstrumented SDKs, resolved by
+// the ordinary Gradle Maven Central dependency cache instead of a test-process
+// network fetch. Pin digests from both official Maven Central HTTPS endpoints.
+// This configuration is not part of any Android runtime or release classpath.
+val robolectricSdkPins = mapOf(
+  "9-robolectric-4913185-2-i7" to "24687b9ea919eb20f5e27e47274f2aa711e98eb332d4769d34044a3b4952a71393831d0a3f61ba726dc8fe220673a76138c11a0716f304999e5b029146fe88eb",
+  "14-robolectric-10818077-i7" to "7cdc0b1306e7865f1acd25a363073149654caee5b8e278c5ae37ff4724185724eff39f0b0111800b521e640bb28698d9d2e655134a801569a0f07470e7b5f455",
+  "15-robolectric-13954326-i7" to "5fc64ffccf4788154162686b3966ddd63abea8326542c465e2a7f0129fc92770d0e1e8ddcfabd7f1500e491ec02e3b4104b9e51b61fccd9cf08006c9dc02987c"
+)
+// Separate configurations prevent Gradle's normal module-version conflict
+// resolution from selecting only the newest android-all-instrumented SDK.
+val robolectricSdkJars = robolectricSdkPins.keys.map { version ->
+  configurations.create("robolectricSdkJar" + version.substringBefore('-')) {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    isTransitive = false
+  }.also { configuration ->
+    dependencies.add(configuration.name, "org.robolectric:android-all-instrumented:$version@jar")
+  }
+}
+
+abstract class PrepareRobolectricSdkJars : DefaultTask() {
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.NAME_ONLY)
+  abstract val jars: ConfigurableFileCollection
+
+  @get:Input
+  abstract val digests: MapProperty<String, String>
+
+  @get:OutputDirectory
+  abstract val destination: DirectoryProperty
+
+  @TaskAction
+  fun prepare() {
+    val expected = digests.get()
+    val resolved = jars.files
+    check(resolved.size == expected.size && resolved.map { it.name }.toSet() == expected.keys) {
+      "Unexpected Robolectric SDK JAR set"
+    }
+    val output = destination.get().asFile.toPath()
+    Files.createDirectories(output.parent)
+    val temporary = Files.createTempDirectory(output.parent, ".robolectric-sdk-")
+    try {
+      for (input in resolved) {
+        val copied = temporary.resolve(input.name)
+        check(input.isFile && input.length() > 0) { "Missing Robolectric SDK: ${input.name}" }
+        Files.copy(input.toPath(), copied)
+        val hash = MessageDigest.getInstance("SHA-512")
+        Files.newInputStream(copied).use { stream ->
+          val buffer = ByteArray(64 * 1024)
+          while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            hash.update(buffer, 0, count)
+          }
+        }
+        check(HexFormat.of().formatHex(hash.digest()) == expected.getValue(input.name)) {
+          "Robolectric SDK SHA-512 mismatch: ${input.name}"
+        }
+      }
+      // Never expose partial downloads. Replace only this task-owned directory,
+      // including any stale files. A failed stage fails the dependent test task.
+      deleteTree(output)
+      Files.move(temporary, output, StandardCopyOption.ATOMIC_MOVE)
+    } finally {
+      deleteTree(temporary)
+    }
+  }
+
+  private fun deleteTree(path: Path) {
+    if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return
+    Files.walk(path).use { paths ->
+      paths.sorted(Comparator.reverseOrder()).forEach { Files.delete(it) }
+    }
+  }
+}
+
+val robolectricSdkDirectory = layout.buildDirectory.dir("verified-robolectric-sdk")
+val prepareRobolectricSdkJars = tasks.register<PrepareRobolectricSdkJars>("prepareRobolectricSdkJars") {
+  jars.from(robolectricSdkJars)
+  digests.set(robolectricSdkPins.mapKeys { (version, _) -> "android-all-instrumented-$version.jar" })
+  destination.set(robolectricSdkDirectory)
+  // Recheck the exact bytes even when Gradle reuses a dependency cache.
+  outputs.upToDateWhen { false }
 }
 
 android {
@@ -65,7 +167,19 @@ android {
     compose = true
     buildConfig = true
   }
-  testOptions { unitTests { isIncludeAndroidResources = true } }
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all {
+        it.dependsOn(prepareRobolectricSdkJars)
+        it.inputs.dir(robolectricSdkDirectory).withPathSensitivity(PathSensitivity.RELATIVE)
+        // Official Robolectric 4.16.1 local resolver, with no network fallback
+        // for missing SDK files. This is the unchanged preinstrumented SDK.
+        it.systemProperty("robolectric.dependency.dir", robolectricSdkDirectory.get().asFile.absolutePath)
+        it.systemProperty("robolectric.usePreinstrumentedJars", "true")
+      }
+    }
+  }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
