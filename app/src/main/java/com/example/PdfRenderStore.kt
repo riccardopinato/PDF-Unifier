@@ -27,6 +27,9 @@ internal fun renderDimensions(width: Int, height: Int, edge: Int): Pair<Int, Int
 internal class PdfRenderStore(context: Context) {
     private val app = context.applicationContext
     private val mutex = Mutex()
+    // Keep the displayed snapshot alive while text operations read it without
+    // holding the renderer lock for the duration of a PDFBox scan.
+    private val snapshotMutex = Mutex()
     private var source: File? = null
     private var renderer: PdfRenderer? = null
     private var closed = false
@@ -78,15 +81,36 @@ internal class PdfRenderStore(context: Context) {
         }
     }
 
+    private suspend fun <T> withReaderSnapshot(block: suspend (Uri) -> T): T = snapshotMutex.withLock {
+        val file = mutex.withLock {
+            check(!closed && renderer != null)
+            checkNotNull(source)
+        }
+        // Search and comparison already create their own bounded, cancellable
+        // private input. Stage from the displayed bytes, not a mutable provider.
+        block(Uri.fromFile(file))
+    }
+
+    suspend fun search(query: String): PdfSearchResult = withReaderSnapshot { snapshot ->
+        searchPdfText(app, snapshot, query)
+    }
+
+    suspend fun extractText(): String = withReaderSnapshot { snapshot ->
+        extractTextFromPdfUri(app, snapshot.toString())
+    }
+
     suspend fun close() = withContext(Dispatchers.IO) {
-        mutex.withLock {
-            closed = true
-            try { renderer?.close() }
-            finally {
-                renderer = null
-                source?.delete()
-                source = null
-                cache.evictAll()
+        // Same lock order as withReaderSnapshot: snapshot, then renderer.
+        snapshotMutex.withLock {
+            mutex.withLock {
+                closed = true
+                try { renderer?.close() }
+                finally {
+                    renderer = null
+                    source?.delete()
+                    source = null
+                    cache.evictAll()
+                }
             }
         }
     }
