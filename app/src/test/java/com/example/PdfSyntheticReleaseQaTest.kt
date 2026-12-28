@@ -161,6 +161,117 @@ class PdfSyntheticReleaseQaTest {
         assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
     }
 
+    @Test fun rotateAndProtectRejectProviderNoProgressBeforePublication() = runBlocking {
+        for (protect in listOf(false, true)) {
+            var reads = 0
+            var closed = false
+            resolver.registerInputStreamSupplier(source) {
+                object : InputStream() {
+                    override fun read(): Int = error("Expected bounded bulk reads")
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        check(++reads == 1) { "Unexpected retry after zero progress" }
+                        return 0
+                    }
+                    override fun close() { closed = true }
+                }
+            }
+            val before = context.cacheDir.listFiles().orEmpty().toSet()
+            try {
+                if (protect) {
+                    protectPdfWithPassword(context, source, "test-password") { _, _, _ ->
+                        error("Stalled protect must not publish")
+                    }
+                } else {
+                    rotatePdf(context, source, 90) { _, _, _ -> error("Stalled rotate must not publish") }
+                }
+                fail("Expected no-progress failure")
+            } catch (failure: IOException) {
+                assertEquals("PDF input read made no progress", failure.message)
+            }
+            assertEquals(1, reads)
+            assertTrue(closed)
+            assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+        }
+    }
+
+    @Test fun rotateAndProtectCancelProviderReadAndCleanSnapshot() = runBlocking {
+        for (protect in listOf(false, true)) {
+            val detached = Job()
+            var closed = false
+            resolver.registerInputStreamSupplier(source) {
+                object : InputStream() {
+                    override fun read(): Int = error("Expected bounded bulk reads")
+                    override fun read(b: ByteArray, off: Int, len: Int): Int {
+                        detached.cancel()
+                        b[off] = 37
+                        return 1
+                    }
+                    override fun close() { closed = true }
+                }
+            }
+            val before = context.cacheDir.listFiles().orEmpty().toSet()
+            try {
+                withContext(detached) {
+                    if (protect) {
+                        protectPdfWithPassword(context, source, "test-password") { _, _, _ ->
+                            error("Cancelled protect must not publish")
+                        }
+                    } else {
+                        rotatePdf(context, source, 90) { _, _, _ -> error("Cancelled rotate must not publish") }
+                    }
+                }
+                fail("Expected cooperative cancellation")
+            } catch (_: CancellationException) {
+            } finally { detached.cancel() }
+            assertTrue(closed)
+            assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+        }
+    }
+
+    @Test fun boundedRotateAndProtectPreserveDocumentAndUsePrivateTemporaryOutputs() = runBlocking {
+        val bytes = pdf(3, withText = true)
+        fixtureAt(source, bytes)
+        val before = context.cacheDir.listFiles().orEmpty().toSet()
+        var publications = 0
+        val paths = mutableSetOf<String>()
+        val rotated = rotatePdf(context, source, 90) { _, file, name ->
+            publications++
+            assertTrue(paths.add(file.absolutePath))
+            assertTrue(file.name.startsWith("pdf_transform_"))
+            assertTrue(name.startsWith("PDF_Ruotato_90deg_"))
+            PDDocument.load(file).use { output ->
+                assertFalse(output.isEncrypted)
+                assertEquals(3, output.numberOfPages)
+                assertEquals(listOf(90, 180, 90), output.pages.map { it.rotation })
+                assertTrue(extractBoundedPdfText(output) {}.contains("Synthetic page 1"))
+            }
+            destination
+        }
+        assertEquals(destination, rotated.first)
+        val password = "test-password"
+        val protected = protectPdfWithPassword(context, source, password) { _, file, name ->
+            publications++
+            assertTrue(paths.add(file.absolutePath))
+            assertTrue(file.name.startsWith("pdf_transform_"))
+            assertTrue(name.startsWith("PDF_Protetto_"))
+            try {
+                PDDocument.load(file).close()
+                fail("Expected password requirement")
+            } catch (_: InvalidPasswordException) { }
+            PDDocument.load(file, password).use { output ->
+                assertTrue(output.isEncrypted)
+                assertEquals(3, output.numberOfPages)
+                assertEquals(listOf(0, 90, 0), output.pages.map { it.rotation })
+                assertTrue(extractBoundedPdfText(output) {}.contains("Synthetic page 1"))
+            }
+            destination
+        }
+        assertEquals(destination, protected.first)
+        assertEquals(2, publications)
+        assertEquals(before, context.cacheDir.listFiles().orEmpty().toSet())
+        context.contentResolver.openInputStream(source)!!.use { assertArrayEquals(bytes, it.readBytes()) }
+    }
+
     @Test fun splitRefusesEmptyPasswordProtectedPdfEvenIfAssemblyIsAllowed() = runBlocking {
         for (canAssemble in listOf(false, true)) {
             val bytes = ByteArrayOutputStream().use { output ->
