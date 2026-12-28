@@ -1,7 +1,5 @@
 package com.example
 
-import android.content.Context
-import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,16 +17,18 @@ internal data class PdfSearchUi(
 )
 
 // Owned by PdfReaderViewModel; all state mutations occur on the main thread.
-internal class PdfSearchController(context: Context, private val scope: CoroutineScope) {
-    private val app = context.applicationContext
+internal class PdfSearchController(
+    private val scope: CoroutineScope,
+    private val find: suspend (String) -> PdfSearchResult
+) {
     private val mutex = Mutex()
-    private var source: Uri? = null
+    private var ready = false
     private var job: Job? = null
     private var version = 0L
     var ui by mutableStateOf(PdfSearchUi())
         private set
 
-    fun bind(uri: Uri) { source = uri }
+    fun bind() { ready = true }
 
     fun edit(query: String) {
         cancel()
@@ -43,7 +43,7 @@ internal class PdfSearchController(context: Context, private val scope: Coroutin
     }
 
     fun submit() {
-        val uri = source ?: return
+        if (!ready) return
         val term = ui.query.trim()
         if (term.isEmpty() || ui.running) return
         cancel()
@@ -52,7 +52,7 @@ internal class PdfSearchController(context: Context, private val scope: Coroutin
         job = scope.launch {
             try {
                 // Wait for a cancelled PDFBox operation to release its document first.
-                val result = mutex.withLock { searchPdfText(app, uri, term) }
+                val result = mutex.withLock { find(term) }
                 if (requestVersion == version) ui = ui.copy(running = false, result = result)
             } catch (cancelled: CancellationException) {
                 throw cancelled

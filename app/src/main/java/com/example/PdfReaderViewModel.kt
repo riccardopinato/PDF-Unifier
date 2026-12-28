@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -21,14 +22,20 @@ import java.io.File
 internal class PdfReaderViewModel(context: Context, private val initialPage: Int?) : ViewModel() {
     private val app = context.applicationContext
     private val store = PdfRenderStore(app)
+    private var source: Uri? = null
+    // One immutable reader session; a restored picker can deliver before open finishes.
+    private val snapshotReady = CompletableDeferred<Unit>()
     val ocrExport = PdfOcrExportController(app, viewModelScope)
     val ocr = PdfOcrController(viewModelScope) { index ->
         recognizePdfBitmap(store.render(index, 2000))
     }
     private val positions = PdfReadingPositionStore(File(app.filesDir, "pdf_reading_positions"))
-    val search = PdfSearchController(app, viewModelScope)
+    val search = PdfSearchController(viewModelScope, store::search)
     val comparison = PdfComparisonController(viewModelScope) { uri ->
-        extractTextFromPdfUri(app, uri.toString())
+        if (uri == source) {
+            snapshotReady.await()
+            store.extractText()
+        } else extractTextFromPdfUri(app, uri.toString())
     }
     val bookmarks = PdfBookmarkController(app, viewModelScope)
     val page = mutableIntStateOf(initialPage ?: 0)
@@ -36,7 +43,6 @@ internal class PdfReaderViewModel(context: Context, private val initialPage: Int
     val error = mutableStateOf<String?>(null)
     val positionWarning = mutableStateOf(false)
     private var started = false
-    private var source: Uri? = null
     private var lastRequested: PdfReadingPosition? = null
     private var saveVersion = 0L
 
@@ -44,15 +50,16 @@ internal class PdfReaderViewModel(context: Context, private val initialPage: Int
         if (started) return
         started = true
         source = uri
-        search.bind(uri)
         viewModelScope.launch {
             try {
                 val total = store.open(uri)
+                snapshotReady.complete(Unit)
                 val saved = if (initialPage != null) null else try {
                     positions.load(uri)
                 } catch (cancelled: CancellationException) { throw cancelled }
                 catch (_: Exception) { positionWarning.value = true; null }
                 page.intValue = restoredPdfPage(total, initialPage, saved)
+                search.bind()
                 count.intValue = total
                 bookmarks.bind(uri, total)
                 viewModelScope.launch {
@@ -63,14 +70,19 @@ internal class PdfReaderViewModel(context: Context, private val initialPage: Int
                 }
                 awaitCancellation()
             } catch (cancelled: CancellationException) {
+                snapshotReady.cancel(cancelled)
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (failure: Exception) {
+                snapshotReady.completeExceptionally(failure)
                 error.value = app.getString(R.string.reader_cannot_open)
             } finally {
                 withContext(NonCancellable) {
                     try { store.close() } catch (_: Exception) { }
                 }
             }
+        }.invokeOnCompletion { cause ->
+            // Also covers a scope cancelled before the launch body runs.
+            snapshotReady.completeExceptionally(cause ?: IllegalStateException("Reader stopped before opening"))
         }
     }
 

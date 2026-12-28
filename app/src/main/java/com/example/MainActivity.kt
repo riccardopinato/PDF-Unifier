@@ -2536,17 +2536,24 @@ fun ActionButtonsRow(
  * @param outputFile Il file PDF di destinazione cifrato.
  * @param password La password scelta dall'utente.
  */
-internal fun lockPdf(inputFile: File, outputFile: File, password: String) {
-    val document = PDDocument.load(inputFile)
-    try {
+internal fun lockPdf(
+    inputFile: File,
+    outputFile: File,
+    password: String,
+    checkActive: () -> Unit = {}
+) {
+    checkActive()
+    val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly(MAX_PDF_BYTES)
+        .setTempDir(outputFile.absoluteFile.parentFile)
+    PDDocument.load(inputFile, memory).use { document ->
+        checkActive()
         val accessPermission = AccessPermission()
         val protectionPolicy = StandardProtectionPolicy(password, password, accessPermission)
         protectionPolicy.encryptionKeyLength = 128
         protectionPolicy.setPreferAES(true) // PDFBox 2.0.27.0 defaults to RC4 at 128 bits.
         document.protect(protectionPolicy)
+        checkActive()
         document.save(outputFile)
-    } finally {
-        try { document.close() } catch (_: Exception) {}
     }
 }
 
@@ -2556,68 +2563,73 @@ internal fun lockPdf(inputFile: File, outputFile: File, password: String) {
  * @param outputFile Il file PDF di destinazione ruotato.
  * @param angleDegrees Angolo di rotazione (es. 90, 180, 270).
  */
-private fun rotatePdfPages(inputFile: File, outputFile: File, angleDegrees: Int) {
-    val document = PDDocument.load(inputFile)
-    try {
+private fun rotatePdfPages(
+    inputFile: File,
+    outputFile: File,
+    angleDegrees: Int,
+    checkActive: () -> Unit
+) {
+    checkActive()
+    val memory = com.tom_roush.pdfbox.io.MemoryUsageSetting.setupTempFileOnly(MAX_PDF_BYTES)
+        .setTempDir(outputFile.absoluteFile.parentFile)
+    PDDocument.load(inputFile, memory).use { document ->
         for (page in document.pages) {
-            val currentRotation = page.rotation
-            page.rotation = (currentRotation + angleDegrees) % 360
+            checkActive()
+            page.rotation = (page.rotation + angleDegrees) % 360
         }
+        checkActive()
         document.save(outputFile)
+    }
+}
+
+/** Unique, bounded input snapshot and private output; publication is the existing commit boundary. */
+private suspend fun transformPdf(
+    context: Context,
+    uri: Uri,
+    outputFileName: String,
+    publish: suspend (Context, File, String) -> Uri,
+    transform: (File, File, () -> Unit) -> Unit
+): Pair<Uri, String> = withContext(Dispatchers.IO) {
+    val coroutine = kotlinx.coroutines.currentCoroutineContext()
+    val staged = stagePdf(context, uri)
+    try {
+        coroutine.ensureActive()
+        val generated = File.createTempFile("pdf_transform_", ".pdf", context.cacheDir)
+        try {
+            transform(staged, generated) { coroutine.ensureActive() }
+            coroutine.ensureActive()
+            Pair(publish(context, generated, outputFileName), outputFileName)
+        } finally {
+            generated.delete()
+        }
     } finally {
-        try { document.close() } catch (_: Exception) {}
+        staged.delete()
     }
 }
 
 internal suspend fun protectPdfWithPassword(
     context: Context,
     uri: Uri,
-    password: String
-): Pair<Uri, String> = withContext(Dispatchers.IO) {
+    password: String,
+    publish: suspend (Context, File, String) -> Uri = ::publishPdf
+): Pair<Uri, String> {
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val outputFileName = "PDF_Protetto_$timeStamp.pdf"
-    val tempRaw = File(context.cacheDir, "raw_$outputFileName")
-    val tempEncrypted = File(context.cacheDir, outputFileName)
-
-    try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            tempRaw.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        } ?: throw IllegalStateException("Impossibile aprire il file PDF")
-
-        lockPdf(tempRaw, tempEncrypted, password)
-
-        Pair(publishPdf(context, tempEncrypted, outputFileName), outputFileName)
-    } finally {
-        if (tempRaw.exists()) tempRaw.delete()
-        if (tempEncrypted.exists()) tempEncrypted.delete()
+    return transformPdf(context, uri, outputFileName, publish) { input, output, checkActive ->
+        lockPdf(input, output, password, checkActive)
     }
 }
 
 internal suspend fun rotatePdf(
     context: Context,
     uri: Uri,
-    angleDegrees: Int
-): Pair<Uri, String> = withContext(Dispatchers.IO) {
+    angleDegrees: Int,
+    publish: suspend (Context, File, String) -> Uri = ::publishPdf
+): Pair<Uri, String> {
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
     val outputFileName = "PDF_Ruotato_${angleDegrees}deg_$timeStamp.pdf"
-    val tempRaw = File(context.cacheDir, "raw_$outputFileName")
-    val tempRotated = File(context.cacheDir, outputFileName)
-
-    try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            tempRaw.outputStream().use { output ->
-                input.copyTo(output)
-            }
-        } ?: throw IllegalStateException("Impossibile aprire il file PDF")
-
-        rotatePdfPages(tempRaw, tempRotated, angleDegrees)
-
-        Pair(publishPdf(context, tempRotated, outputFileName), outputFileName)
-    } finally {
-        if (tempRaw.exists()) tempRaw.delete()
-        if (tempRotated.exists()) tempRotated.delete()
+    return transformPdf(context, uri, outputFileName, publish) { input, output, checkActive ->
+        rotatePdfPages(input, output, angleDegrees, checkActive)
     }
 }
 
@@ -2672,7 +2684,7 @@ internal suspend fun mergeMultiplePdfs(
     uris: List<Uri>,
     compress: Boolean,
     availableCacheBytes: () -> Long = { context.cacheDir.usableSpace },
-    publish: (Context, File, String) -> Uri = ::publishPdf
+    publish: suspend (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
     require(uris.size >= 2) { "Select at least two PDFs" }
     require(uris.size <= 100) { context.getString(R.string.pdf_input_limit) }
@@ -2793,7 +2805,7 @@ internal suspend fun splitPdf(
     fromPage: Int,
     toPage: Int,
     compress: Boolean,
-    publish: (Context, File, String) -> Uri = ::publishPdf
+    publish: suspend (Context, File, String) -> Uri = ::publishPdf
 ): Pair<Uri, String> = withContext(Dispatchers.IO) {
     val coroutine = kotlinx.coroutines.currentCoroutineContext()
     val timeStamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())

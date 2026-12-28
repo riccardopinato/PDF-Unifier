@@ -61,6 +61,43 @@ class PdfSearchDeviceTest {
         } finally { file.delete() }
     }
 
+    @Test fun readerSearchAndComparisonUseDisplayedSnapshotAfterSourceChanges() = runBlocking {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val original = createPdf(app, listOf("snapshot only", null, "snapshot"))
+        val replacement = createPdf(app, listOf("provider changed"))
+        val reader = PdfRenderStore(app)
+        try {
+            val uri = Uri.fromFile(original)
+            assertEquals(3, reader.open(uri))
+            // FileProvider/document providers can replace bytes behind a stable URI.
+            replacement.copyTo(original, overwrite = true)
+            val changed = searchPdfText(app, uri, "provider changed")
+            assertEquals(listOf(PdfSearchHit(0, 1)), changed.hits)
+            assertEquals(1, changed.totalPages)
+
+            val displayed = reader.search("snapshot")
+            assertEquals(3, displayed.totalPages)
+            assertEquals(listOf(PdfSearchHit(0, 1), PdfSearchHit(2, 1)), displayed.hits)
+            assertTrue(reader.search("provider changed").hits.isEmpty())
+            val comparisonOriginal = reader.extractText()
+            assertTrue(comparisonOriginal.contains("snapshot only"))
+            assertFalse(comparisonOriginal.contains("provider changed"))
+
+            reader.close()
+            try {
+                reader.search("snapshot")
+                fail("Closed reader must not search a removed snapshot")
+            } catch (_: IllegalStateException) { }
+            try {
+                reader.extractText()
+                fail("Closed reader must not extract a removed snapshot")
+            } catch (_: IllegalStateException) { }
+            assertArrayEquals(replacement.readBytes(), original.readBytes())
+        } finally {
+            try { reader.close() } finally { original.delete(); replacement.delete() }
+        }
+    }
+
     @Test fun resultAfterPageLimitIsNotReportedAsACompleteSearch() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Context>()
         val texts = List<String?>(SEARCH_PAGE_LIMIT) { null } + "needle"
